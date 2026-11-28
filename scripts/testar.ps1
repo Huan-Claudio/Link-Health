@@ -1,13 +1,18 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('api', 'app', 'status', 'parar', 'ajuda')]
+    [ValidateSet('api', 'app', 'apk', 'status', 'diagnostico', 'parar', 'ajuda')]
     [string]$Acao = 'ajuda',
-    [string]$Serial
+    [string]$Serial,
+    [switch]$Celular,
+    [switch]$Rede,
+    [string]$Endereco
 )
 
 # Windows PowerShell 5.1. Nenhuma senha do ambiente normal e lida ou alterada.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'rede-local.ps1')
+. (Join-Path $PSScriptRoot 'dispositivos.ps1')
 $script:Repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $sha = [Security.Cryptography.SHA256]::Create()
 try {
@@ -166,6 +171,9 @@ function Read-State {
     if ($state.format -ne 1 -or $state.repository -ne $script:Repo) {
         throw 'O estado local nao pertence a este clone. Nenhum processo foi alterado.'
     }
+    # Evolui o estado anterior sem recriar banco, contas ou chaves.
+    if (-not $state.PSObject.Properties['apiAddress']) { $state | Add-Member apiAddress '127.0.0.1' }
+    if (-not $state.PSObject.Properties['lastAppUrl']) { $state | Add-Member lastAppUrl '' }
     return $state
 }
 
@@ -177,6 +185,7 @@ function New-State {
         apiPid = 0; backendFingerprint = ''; seedComplete = $false
         patientId = ''; nutritionistId = ''; followUpId = ''; planId = ''
         lastSerial = ''
+        apiAddress = '127.0.0.1'; lastAppUrl = ''
     }
     Save-State $state
     return $state
@@ -298,21 +307,25 @@ function Get-BackendFingerprint {
 
 function Start-Api($State) {
     $javaHome = Find-Java
+    $listenAddress = if ($Rede) { '0.0.0.0' } else { '127.0.0.1' }
+    if ($Rede) { $null = Resolve-LanAddress $Endereco }
     Start-Database $State
     $fingerprint = Get-BackendFingerprint
     $jar = Get-ApiJar
     $owned = Get-OwnedApi $State
-    if ($owned -and (Test-ApiReady $State) -and $State.backendFingerprint -eq $fingerprint) {
+    if ($owned -and (Test-ApiReady $State) -and $State.backendFingerprint -eq $fingerprint -and $State.apiAddress -eq $listenAddress) {
         Write-Host '[2/4] API atualizada ja esta em execucao.'
         return
     }
     Stop-OwnedApi $State
-    Write-Host '[2/4] Compilando backend. Na primeira vez, o Gradle baixa as dependencias...'
-    Use-Environment @{ JAVA_HOME = $javaHome } {
+    if ($State.backendFingerprint -ne $fingerprint -or -not (Test-Path -LiteralPath $jar)) {
+      Write-Host '[2/4] Compilando backend. Na primeira vez, o Gradle baixa as dependencias...'
+      Use-Environment @{ JAVA_HOME = $javaHome } {
         $null = Invoke-Tool $script:Wrapper @(
             '-p', $script:BackendDir, '--project-cache-dir', (Join-Path $script:Work 'gradle-backend'),
             "-PlinkHealthBuildDir=$(Join-Path $script:Work 'backend-build')", 'bootJar', '--console=plain'
         ) (Join-Path $script:Work 'backend-build.log')
+      }
     }
     if (-not (Test-Path -LiteralPath $jar)) { throw "O Gradle nao produziu $jar." }
     $environment = @{
@@ -324,7 +337,7 @@ function Start-Api($State) {
         LINK_HEALTH_SECURITY_ENABLED = 'true'; LINK_HEALTH_REQUIRE_HTTPS = 'false'
         LINK_HEALTH_ALLOWED_ORIGINS = ''; LINK_HEALTH_RATE_LIMIT_PER_MINUTE = '120'
         LINK_HEALTH_PHOTOS_DIRECTORY = (Join-Path $script:Work 'photos')
-        SERVER_ADDRESS = '127.0.0.1'; SERVER_PORT = [string]$State.apiPort; PORT = [string]$State.apiPort
+        SERVER_ADDRESS = $listenAddress; SERVER_PORT = [string]$State.apiPort; PORT = [string]$State.apiPort
     }
     Write-Host '[3/4] Iniciando API e aplicando as migracoes...'
     Use-Environment $environment {
@@ -333,6 +346,7 @@ function Start-Api($State) {
             -RedirectStandardOutput (Join-Path $script:Work 'api.log') `
             -RedirectStandardError (Join-Path $script:Work 'api-error.log')
         $State.apiPid = $process.Id
+        $State.apiAddress = $listenAddress
         Save-State $State
     }
     $limit = [DateTime]::UtcNow.AddSeconds(90)
@@ -420,7 +434,9 @@ function Show-Accounts($State, [switch]$AppOpened) {
     Write-Host "Senha das duas contas de TESTE: $script:DemoPassword"
     Write-Host 'Banco separado, vinculo ativo, meta de 3 L e plano de exemplo.'
     if ($AppOpened) { Write-Host 'Entre no app com uma das contas acima e teste as funcionalidades.' }
+    elseif ($Rede) { Write-Host 'Proximo comando: .\testar.cmd app -Rede -Celular (USB so para instalar) ou .\testar.cmd apk -Rede' }
     else { Write-Host 'Proximo comando: .\testar.cmd app' }
+    if ($State.apiAddress -eq '0.0.0.0') { Show-LanInstructions $State $Endereco }
 }
 
 function Find-Sdk {
@@ -453,24 +469,15 @@ function ConvertTo-SdkProperty([string]$Path) {
 
 function Select-Device([string]$Adb, [string]$Sdk) {
     $devicesText = Invoke-Tool $Adb @('devices')
-    $devices = @($devicesText -split '\r?\n' | Where-Object { $_ -match '^\S+\s+device$' } | ForEach-Object { ($_ -split '\s+')[0] })
-    if ($Serial) {
-        if ($Serial -notin $devices) { throw "O dispositivo $Serial nao esta conectado/autorizado. Confira adb devices." }
-        return $Serial
-    }
-    if ($devices.Count -eq 1) { return $devices[0] }
-    if ($devices.Count -gt 1) {
-        throw "Ha mais de um dispositivo. Execute .\testar.cmd app -Serial <serial>. Disponiveis: $($devices -join ', ')"
-    }
-    if ($devicesText -match '\s+(unauthorized|offline)(\s|$)') {
-        throw 'Dispositivo sem autorizacao/offline. Aceite Depuracao USB no aparelho ou reinicie o emulador.'
-    }
+    $selected = Resolve-AdbDevice $devicesText $Serial ([bool]$Celular)
+    if ($selected) { return $selected }
     $emulator = Join-Path $Sdk 'emulator\emulator.exe'
     if (-not (Test-Path -LiteralPath $emulator)) { throw 'Instale Android Emulator pelo SDK Manager.' }
     $avds = @((Invoke-Tool $emulator @('-list-avds')) -split '\r?\n' | Where-Object { $_.Trim() })
     if (-not $avds.Count) { throw 'Configure um emulador no Device Manager uma vez, ou conecte um celular com Depuracao USB.' }
     $avd = $avds[0].Trim()
     Write-Host "Abrindo emulador $avd..."
+    # Janela interativa: o usuario precisa ver e testar o aplicativo no emulador.
     $null = Start-Process -FilePath $emulator -ArgumentList @('-avd', "`"$avd`"") -WindowStyle Normal `
         -RedirectStandardOutput (Join-Path $script:Work 'emulator.log') `
         -RedirectStandardError (Join-Path $script:Work 'emulator-error.log')
@@ -484,14 +491,44 @@ function Select-Device([string]$Adb, [string]$Sdk) {
     throw "Emulador nao conectou em 3 minutos. Confira emulator-error.log em $script:Work."
 }
 
-function Start-App($State) {
+function Assert-ApiReady($State) {
     if (-not (Get-OwnedApi $State) -or -not (Test-ApiReady $State) -or -not $State.seedComplete) {
         throw 'A API de testes ainda nao esta pronta. Execute .\testar.cmd api primeiro.'
     }
+}
+
+function Build-App($State, [string]$Url, [string]$Sdk) {
     $javaHome = Find-Java
+    # Somente a configuracao SDK local e preenchida; nunca uma URL/IP no codigo.
+    $properties = Join-Path $script:AppDir 'local.properties'
+    $old = if (Test-Path -LiteralPath $properties) { Get-Content -LiteralPath $properties -Raw } else { '' }
+    $sdkProperty = 'sdk.dir=' + (ConvertTo-SdkProperty $Sdk)
+    if ($old -match '(?m)^sdk\.dir=.*$') { $new = [regex]::Replace($old, '(?m)^sdk\.dir=.*$', [Text.RegularExpressions.MatchEvaluator]{ param($m) $sdkProperty }) }
+    else { $new = $old.TrimEnd() + "`n" + $sdkProperty + "`n" }
+    if ($new -ne $old) { Write-Utf8 $properties $new }
+    Write-Host "Compilando app debug para $Url ..."
+    $buildDir = Join-Path $script:Work 'android-build'
+    Use-Environment @{ JAVA_HOME = $javaHome; ANDROID_HOME = $Sdk; ANDROID_SDK_ROOT = $Sdk; LINK_HEALTH_BACKEND_URL = $Url } {
+        $null = Invoke-Tool $script:Wrapper @(
+            '-p', $script:AppDir, '--project-cache-dir', (Join-Path $script:Work 'gradle-android'),
+            "-PlinkHealthBuildDir=$buildDir", 'assembleDebug', '--console=plain'
+        ) (Join-Path $script:Work 'android-build.log')
+    }
+    $apk = Join-Path $buildDir 'outputs\apk\debug\app-debug.apk'
+    if (-not (Test-Path -LiteralPath $apk)) { throw "APK nao encontrado em $apk." }
+    $destination = Join-Path $script:Work $(if ($Rede) { 'app-rede.apk' } else { 'app-adb.apk' })
+    Copy-Item -LiteralPath $apk -Destination $destination -Force
+    Write-Utf8 ($destination + '.url.txt') $Url
+    return $destination
+}
+
+function Start-App($State) {
+    Assert-ApiReady $State
+    $url = Get-AppBackendUrl $State ([bool]$Rede) $Endereco
     $sdk = Find-Sdk
     $adb = Join-Path $sdk 'platform-tools\adb.exe'
     $device = Select-Device $adb $sdk
+    Write-Host "Destino da instalacao: $device"
     Write-Host "Aguardando Android iniciar em $device..."
     $limit = [DateTime]::UtcNow.AddSeconds(180)
     do {
@@ -500,31 +537,44 @@ function Start-App($State) {
         Start-Sleep -Seconds 2
     } while ([DateTime]::UtcNow -lt $limit)
     if ($booted -ne '1') { throw 'O Android nao terminou de iniciar em 3 minutos.' }
-    $null = Invoke-Tool $adb @('-s', $device, 'reverse', 'tcp:8080', "tcp:$($State.apiPort)")
-    # Somente a configuracao SDK local e preenchida; nunca uma URL/IP no codigo.
-    $properties = Join-Path $script:AppDir 'local.properties'
-    $old = if (Test-Path -LiteralPath $properties) { Get-Content -LiteralPath $properties -Raw } else { '' }
-    $sdkProperty = 'sdk.dir=' + (ConvertTo-SdkProperty $sdk)
-    if ($old -match '(?m)^sdk\.dir=.*$') { $new = [regex]::Replace($old, '(?m)^sdk\.dir=.*$', [Text.RegularExpressions.MatchEvaluator]{ param($m) $sdkProperty }) }
-    else { $new = $old.TrimEnd() + "`n" + $sdkProperty + "`n" }
-    if ($new -ne $old) { Write-Utf8 $properties $new }
-    Write-Host 'Compilando e instalando app debug. Na primeira vez pode demorar...'
-    $buildDir = Join-Path $script:Work 'android-build'
-    Use-Environment @{ JAVA_HOME = $javaHome; ANDROID_HOME = $sdk; ANDROID_SDK_ROOT = $sdk; LINK_HEALTH_BACKEND_HOST = '127.0.0.1' } {
-        $null = Invoke-Tool $script:Wrapper @(
-            '-p', $script:AppDir, '--project-cache-dir', (Join-Path $script:Work 'gradle-android'),
-            "-PlinkHealthBuildDir=$buildDir", 'assembleDebug', '--console=plain'
-        ) (Join-Path $script:Work 'android-build.log')
-    }
-    $apk = Join-Path $buildDir 'outputs\apk\debug\app-debug.apk'
-    if (-not (Test-Path -LiteralPath $apk)) { throw "APK nao encontrado em $apk." }
+    if ($Rede) {
+        # O APK de rede nao usa o tunel. Remove apenas o encaminhamento deste ambiente.
+        $mappings = Invoke-Tool $adb @('-s', $device, 'reverse', '--list')
+        if ($mappings -match "tcp:8080\s+tcp:$($State.apiPort)(\s|$)") {
+            $null = Invoke-Tool $adb @('-s', $device, 'reverse', '--remove', 'tcp:8080')
+        }
+    } else { $null = Invoke-Tool $adb @('-s', $device, 'reverse', 'tcp:8080', "tcp:$($State.apiPort)") }
+    $apk = Build-App $State $url $sdk
     $null = Invoke-Tool $adb @('-s', $device, 'install', '-r', $apk)
     $null = Invoke-Tool $adb @('-s', $device, 'shell', 'am', 'force-stop', 'br.edu.pucgoias.app')
     $null = Invoke-Tool $adb @('-s', $device, 'shell', 'am', 'start', '-W', '-n', 'br.edu.pucgoias.app/.MainActivity')
     $State.lastSerial = $device
+    $State.lastAppUrl = $url
     Save-State $State
-    Write-Host 'Aplicativo aberto. Conexao via ADB, sem depender do IP da rede.'
+    if ($Rede) { Write-Host 'Aplicativo aberto. Pode retirar o cabo: o app usa a rede local. PC/API devem ficar ligados na mesma rede do celular.' }
+    else { Write-Host 'Aplicativo aberto. Conexao via ADB, sem depender do IP da rede.' }
     Show-Accounts $State -AppOpened
+}
+
+function Build-LanApk($State) {
+    if (-not $Rede) { throw 'Para gerar um APK sem depender do cabo, use .\testar.cmd apk -Rede.' }
+    Assert-ApiReady $State
+    $url = Get-AppBackendUrl $State $true $Endereco
+    $apk = Build-App $State $url (Find-Sdk)
+    Write-Host "APK para copiar e instalar no celular: $apk"
+    Write-Host "Servidor gravado no APK: $url"
+    Write-Host 'Copie esse arquivo para o celular e abra-o. Autorize instalar apps dessa fonte se o Android solicitar.'
+    Show-LanInstructions $State $Endereco
+}
+
+function Show-Diagnostics($State) {
+    $ready = (Get-OwnedApi $State) -and (Test-ApiReady $State)
+    Write-Host "API pronta: $ready | Exemplos preparados: $($State.seedComplete)"
+    Write-Host "API: $(Get-BaseUrl $State) | Escuta: $($State.apiAddress)"
+    Write-Host "PostgreSQL de testes: 127.0.0.1:$($State.pgPort) (somente neste PC)"
+    Write-Host "Ultima URL instalada por este script: $($State.lastAppUrl)"
+    Write-Host "Arquivos locais e logs: $script:Work"
+    if ($Acao -eq 'diagnostico' -or $Rede) { Show-LanInstructions $State $Endereco }
 }
 
 function Stop-Environment($State) {
@@ -538,11 +588,15 @@ function Stop-Environment($State) {
 }
 
 try {
+    if ($Endereco -and -not $Rede -and $Acao -ne 'diagnostico') { throw 'Use -Endereco junto com -Rede.' }
     if ($Acao -eq 'ajuda') {
         Write-Host 'Na raiz do clone, execute estes dois comandos:'
         Write-Host '  .\testar.cmd api'
         Write-Host '  .\testar.cmd app'
-        Write-Host 'Extras: .\testar.cmd status | .\testar.cmd parar'
+        Write-Host 'Celular sem cabo, na mesma rede: .\testar.cmd api -Rede e .\testar.cmd app -Rede -Celular'
+        Write-Host 'Gerar APK sem dispositivo conectado: .\testar.cmd apk -Rede'
+        Write-Host 'Multiplas redes/dispositivos: -Endereco <IPv4-do-PC> e -Serial <serial>'
+        Write-Host 'Extras: .\testar.cmd diagnostico | .\testar.cmd status | .\testar.cmd parar'
         Write-Host 'Requer Android Studio/SDK, um emulador configurado e PostgreSQL instalado.'
         exit 0
     }
@@ -556,13 +610,9 @@ try {
             Initialize-Demo $state
             Show-Accounts $state
         } elseif ($Acao -eq 'app') { Start-App (Read-State) }
+        elseif ($Acao -eq 'apk') { Build-LanApk (Read-State) }
         elseif ($Acao -eq 'parar') { Stop-Environment (Read-State) }
-        elseif ($Acao -eq 'status') {
-            $state = Read-State
-            $ready = (Get-OwnedApi $state) -and (Test-ApiReady $state)
-            Write-Host "API pronta: $ready | Exemplos preparados: $($state.seedComplete)"
-            Write-Host "Arquivos locais e logs: $script:Work"
-        }
+        elseif ($Acao -in @('status', 'diagnostico')) { Show-Diagnostics (Read-State) }
     } finally { $lock.Dispose() }
 } catch {
     Write-Host "ERRO: $($_.Exception.Message)" -ForegroundColor Red

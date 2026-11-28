@@ -51,7 +51,7 @@ public class CadastroActivity extends BaseActivity {
             binding.etDocumento.setText("");
         });
 
-        binding.btnFinalizar.setOnClickListener(v -> finalizar());
+        binding.btnFinalizar.setOnClickListener(v -> comAcessoRedeLocal(this::finalizar));
     }
 
     /** Lê o perfil enviado pelo login sem travar se o valor vier inválido. */

@@ -1,5 +1,9 @@
 # Link-Health
 
+Para começar, leia o [README de inicialização](README_INICIALIZACAO.md): ele explica
+como iniciar o banco e a API, instalar o aplicativo e usar o celular sem cabo,
+mantendo o notebook ligado como servidor na mesma rede.
+
 ## Como rodar os testes no seu computador
 
 No GitHub Desktop, receba as alterações pela branch combinada com a equipe: **Fetch origin** e depois **Pull origin**, quando aparecer.
@@ -80,3 +84,20 @@ Execute também na raiz do projeto:
 `status` mostra se a API está pronta. `parar` encerra a API e o PostgreSQL de testes, preservando os dados. Para voltar a testar, repita `api` e `app`.
 
 O roteiro completo, incluindo testes dentro do app e solução de erros, está em [TESTAR_EM_2_COMANDOS.md](TESTAR_EM_2_COMANDOS.md), nesta mesma pasta.
+
+## Celular na mesma rede, sem cabo após instalar
+
+Na raiz do clone, inicie a API com `.\testar.cmd api -Rede` e instale com
+`.\testar.cmd app -Rede -Celular`. O USB é necessário apenas para essa instalação;
+depois o aplicativo acessa o IP do computador pelo Wi-Fi. O computador e a API
+precisam continuar ligados. O PostgreSQL de testes permanece acessível somente no PC.
+`-Celular` seleciona somente o aparelho físico e exige autorização de Depuração USB;
+um emulador aberto não será utilizado em seu lugar.
+
+Execute `.\testar.cmd diagnostico` para conferir IP, porta e os comandos de
+firewall que exigem um PowerShell como administrador. O script não muda o firewall
+nem o perfil da rede automaticamente. `.\testar.cmd apk -Rede` gera o APK sem
+precisar conectar um dispositivo ao computador.
+
+Pré-requisitos, instalação, teste sem cabo e solução de problemas:
+[TESTAR_NO_CELULAR.md](TESTAR_NO_CELULAR.md). Esta preparação está na branch `back-end`.

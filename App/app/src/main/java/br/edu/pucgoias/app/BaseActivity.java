@@ -4,12 +4,17 @@ import android.app.Dialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Build;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.text.InputType;
 import android.view.View;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.SystemBarStyle;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
@@ -45,6 +50,31 @@ public abstract class BaseActivity extends AppCompatActivity {
     private boolean sessaoExpirada;
     /** Diálogo aberto no momento; é fechado em onDestroy para não vazar a janela ao girar a tela. */
     @Nullable private Dialog dialogAberto;
+
+    @Nullable private Runnable acaoAguardandoRede;
+    private final ActivityResultLauncher<String> permissaoRede = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), concedida -> {
+                Runnable acao = acaoAguardandoRede;
+                acaoAguardandoRede = null;
+                if (concedida && acao != null) acao.run();
+                else if (!concedida) toast("Permita Dispositivos próximos nas permissões do app para acessar o servidor na rede local.");
+            });
+
+    /** Só o debug local pede permissão; as telas e a autenticação continuam iguais. */
+    protected void comAcessoRedeLocal(Runnable acao) {
+        String host = Uri.parse(BuildConfig.BACKEND_BASE_URL).getHost();
+        boolean loopback = "127.0.0.1".equals(host) || "localhost".equals(host) || "::1".equals(host);
+        String permission = "android.permission.ACCESS_LOCAL_NETWORK";
+        if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= 37 && !loopback
+                && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            if (acaoAguardandoRede == null) {
+                acaoAguardandoRede = acao;
+                permissaoRede.launch(permission);
+            }
+            return;
+        }
+        acao.run();
+    }
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {

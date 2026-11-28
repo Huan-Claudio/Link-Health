@@ -36,7 +36,7 @@ public class LoginActivity extends BaseActivity {
         toggle = new PerfilToggle(binding.togglePerfil, Perfil.PACIENTE,
                 perfil -> binding.tvLabelLogin.setText(R.string.label_email));
 
-        binding.btnEntrar.setOnClickListener(v -> entrar());
+        binding.btnEntrar.setOnClickListener(v -> comAcessoRedeLocal(this::entrar));
         binding.btnCriarConta.setOnClickListener(v -> {
             Intent intent = new Intent(this, CadastroActivity.class);
             intent.putExtra(CadastroActivity.EXTRA_PERFIL, toggle.getPerfil().name());
