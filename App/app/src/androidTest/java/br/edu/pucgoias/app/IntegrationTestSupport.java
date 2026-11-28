@@ -102,8 +102,8 @@ final class IntegrationTestSupport {
         fail("O diálogo não exibiu o conteúdo esperado: " + text);
     }
 
-    private interface Condition { boolean ready(); }
-    private static void await(Condition condition) {
+    interface Condition { boolean ready(); }
+    static void await(Condition condition) {
         long limit = SystemClock.uptimeMillis() + 25_000;
         AtomicBoolean ready = new AtomicBoolean();
         while (SystemClock.uptimeMillis() < limit) {

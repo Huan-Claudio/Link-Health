@@ -104,7 +104,9 @@ Ao voltar a testar, execute no notebook:
 Aguarde a confirmação e abra o aplicativo no celular, sem cabo. Não é preciso
 reinstalar a cada teste. Se o IP do notebook mudar ou houver alterações no código
 Android, execute novamente `app -Rede -Celular` para atualizar a instalação.
-Ao reiniciar a API, faça login novamente, pois as sessões são temporárias.
+As sessões válidas ficam no PostgreSQL por até 30 dias e sobrevivem ao reinício
+da API. Ao sair explicitamente, trocar e-mail/senha ou expirar o token, entre
+novamente. Detalhes: [cadastro, login e perfil](ETAPA_2_CADASTRO_LOGIN_PERFIL.md).
 
 Com o notebook desligado ou suspenso, o app permanece instalado, mas login,
 consultas e salvamentos ficam indisponíveis. Este ambiente é local, sem servidor
@@ -145,3 +147,9 @@ e instalar no celular. A URL do notebook fica gravada no APK; confira o arquivo
 Detalhes de rede, firewall, autorização USB e solução de erros estão em
 [TESTAR_NO_CELULAR.md](TESTAR_NO_CELULAR.md). O roteiro do modo ADB está em
 [TESTAR_EM_2_COMANDOS.md](TESTAR_EM_2_COMANDOS.md).
+
+Se o aplicativo ficar preto no emulador, feche a janela do aparelho e execute
+`.\testar.cmd app` novamente. O comando inicia o Android sem restaurar o estado
+de Quick Boot; os dados continuam preservados. Pelo Android Studio, use
+Device Manager → menu do aparelho → **Cold Boot Now**. Essa recuperação não
+exige reinstalar o projeto nem apagar os dados do dispositivo.

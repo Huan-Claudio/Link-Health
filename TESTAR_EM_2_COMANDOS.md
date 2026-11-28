@@ -67,6 +67,17 @@ Esses dados sao preparacao do ambiente de testes: o script usa as rotas administ
 
 A primeira compilacao e a primeira abertura do emulador podem levar minutos. Os proximos builds reutilizam o cache. O comando `api` reutiliza a API se o backend nao mudou; depois de atualizar o codigo, execute os dois comandos novamente.
 
+Quando precisa abrir o emulador, o comando faz uma inicializacao completa do
+Android, sem carregar ou salvar o estado de Quick Boot. Isso evita restaurar uma
+transicao grafica travada que pode deixar o Link Health com tela preta. Os apps,
+cadastros, sessoes e arquivos do emulador continuam preservados.
+
+Se o emulador ja estava aberto com tela preta, feche sua janela e execute
+`.\testar.cmd app` novamente. No Android Studio, a alternativa e Device Manager
+→ menu do aparelho → **Cold Boot Now**. Nao use **Wipe Data** para esse problema.
+
+Referencia: [snapshots e Cold Boot do Android Emulator](https://developer.android.com/studio/run/emulator-snapshots).
+
 ## Contas prontas para entrar no app
 
 | Perfil selecionado no login | E-mail | Senha de demonstracao |
@@ -95,7 +106,7 @@ Se apagar os exemplos durante os testes, eles nao reaparecem automaticamente a c
 .\testar.cmd parar
 ```
 
-`parar` encerra somente a API e a instancia PostgreSQL deste ambiente; mantem os dados, o emulador e o banco normal. Para voltar, execute `api` e `app`. Reiniciar a API invalida sessoes antigas: entre novamente.
+`parar` encerra somente a API e a instancia PostgreSQL deste ambiente; mantem os dados, o emulador e o banco normal. Para voltar, execute `api` e `app`. A partir da etapa 2, sessoes validas sao persistidas no PostgreSQL e podem ser restauradas pelo app depois do reinicio. Saida explicita, expiracao ou troca de e-mail/senha exigem novo login.
 
 Se houver mais de um dispositivo conectado, o script pede para especificar qual usar, por exemplo:
 

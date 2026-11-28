@@ -12,7 +12,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import br.edu.pucgoias.app.data.Sessao;
 import br.edu.pucgoias.app.data.remote.RecordsApi;
-import br.edu.pucgoias.app.ui.auth.LoginActivity;
 import br.edu.pucgoias.app.ui.comum.RecordFormatting;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -29,6 +28,7 @@ import org.junit.runner.RunWith;
 public class ConexaoServidorTest {
     @Before public void preparar() {
         assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("networkSmoke")));
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(Sessao::sair);
         assertEquals(InstrumentationRegistry.getArguments().getString("expectedBackendUrl"),
                 BuildConfig.BACKEND_BASE_URL);
         if (Build.VERSION.SDK_INT >= 37) {
@@ -47,7 +47,7 @@ public class ConexaoServidorTest {
     }
 
     @Test public void loginNaTelaEConsultaRealDoResumo() throws Exception {
-        try (ActivityScenario<LoginActivity> scenario = ActivityScenario.launch(LoginActivity.class)) {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             onView(withId(R.id.etLogin)).perform(replaceText("paciente@linkhealth.test"));
             onView(withId(R.id.etSenha)).perform(replaceText("TesteApp123!"), closeSoftKeyboard());
             onView(withId(R.id.btnEntrar)).perform(click());

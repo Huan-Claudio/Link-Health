@@ -42,8 +42,8 @@ public class AccountController {
     }
 
     @PostMapping("/auth/mobile-session")
-    public MobileSessionResponse mobileSession(@Valid @RequestBody LoginRequest request) {
-        UserAccount account = service.checkCredentials(request.email(), request.password());
+    public MobileSessionResponse mobileSession(@Valid @RequestBody MobileLoginRequest request) {
+        UserAccount account = service.checkCredentials(request.email(), request.password(), request.role());
         MobileSessionService.IssuedSession session = mobileSessions.create(account);
         return MobileSessionResponse.from(account, session.token(), session.expiresAt());
     }

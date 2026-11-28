@@ -40,12 +40,12 @@ public class EscopoVinculadoIntegrationTest {
                 "Informe contas vinculadas de um banco exclusivo de testes.",
                 args.containsKey("scopePatientEmail")
                         && args.containsKey("scopeNutritionistEmail"));
-        patient = login(args.getString("scopePatientEmail"));
-        nutritionist = login(args.getString("scopeNutritionistEmail"));
+        patient = login(args.getString("scopePatientEmail"), br.edu.pucgoias.app.model.Perfil.PACIENTE);
+        nutritionist = login(args.getString("scopeNutritionistEmail"), br.edu.pucgoias.app.model.Perfil.NUTRICIONISTA);
         IntegrationTestSupport.enter(nutritionist);
     }
 
-    private AccountSession login(String email) throws Exception {
+    private AccountSession login(String email, br.edu.pucgoias.app.model.Perfil role) throws Exception {
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<AccountSession> value = new AtomicReference<>();
         AtomicReference<String> error = new AtomicReference<>();
@@ -53,6 +53,7 @@ public class EscopoVinculadoIntegrationTest {
                 .login(
                         email,
                         "AuditOnly123",
+                        role,
                         new AccountApi.Callback() {
                             public void onSuccess(AccountSession session) {
                                 value.set(session);

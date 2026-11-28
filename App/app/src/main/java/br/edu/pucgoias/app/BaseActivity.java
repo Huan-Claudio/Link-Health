@@ -83,8 +83,7 @@ public abstract class BaseActivity extends AppCompatActivity {
                 SystemBarStyle.dark(Color.TRANSPARENT));
         super.onCreate(savedInstanceState);
 
-        // Se o Android encerrou o processo com o app em segundo plano, a sessão em memória foi perdida.
-        // Em vez de abrir a tela sem usuário (e arriscar um crash), volta para o login.
+        // A Application restaura a sessao cifrada; sem token valido localmente, retorna ao login.
         if (exigeSessao() && !Sessao.isLogado()) {
             sessaoExpirada = true;
             toast(R.string.sessao_expirada);

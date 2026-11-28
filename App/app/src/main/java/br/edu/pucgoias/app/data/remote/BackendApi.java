@@ -31,6 +31,7 @@ final class BackendApi {
         void onSuccess(String body);
 
         void onError(String message);
+        default void onUnauthorized(String message) { onError(message); }
     }
 
     interface BinaryCallback {
@@ -289,7 +290,8 @@ final class BackendApi {
                                                 ? connection.getInputStream()
                                                 : connection.getErrorStream());
                         if (status < 200 || status >= 300) {
-                            callback.onError(errorMessage(response, status));
+                            if (status == HttpURLConnection.HTTP_UNAUTHORIZED) callback.onUnauthorized(errorMessage(response, status));
+                            else callback.onError(errorMessage(response, status));
                             return;
                         }
                         callback.onSuccess(response);

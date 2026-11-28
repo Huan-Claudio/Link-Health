@@ -79,12 +79,23 @@ public class CadastroActivity extends BaseActivity {
         String nome = binding.etNome.getText().toString().trim();
         String email = binding.etEmail.getText().toString().trim();
         String senha = binding.etSenha.getText().toString();
+        if (nome.length() > 150) { binding.etNome.setError("Use até 150 caracteres."); return; }
+        if (binding.etTelefone.getText().toString().trim().length() > 20) { binding.etTelefone.setError("Use até 20 caracteres."); return; }
+        if (binding.etDocumento.getText().toString().trim().length() > 30) { binding.etDocumento.setError("Use até 30 caracteres."); return; }
+        String birth = binding.etDataNascimento.getText().toString().trim();
+        if (!birth.isEmpty()) {
+            try {
+                java.time.LocalDate parsed = java.time.LocalDate.parse(birth, java.time.format.DateTimeFormatter
+                        .ofPattern("dd/MM/uuuu").withResolverStyle(java.time.format.ResolverStyle.STRICT));
+                if (!parsed.isBefore(java.time.LocalDate.now())) throw new IllegalArgumentException();
+            } catch (Exception e) { binding.etDataNascimento.setError("Informe uma data de nascimento anterior a hoje."); return; }
+        }
         if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
             binding.etEmail.setError(getString(R.string.email_invalido));
             return;
         }
-        if (senha.length() < 8) {
-            binding.etSenha.setError(getString(R.string.senha_minima));
+        if (senha.length() < 8 || senha.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            binding.etSenha.setError("Use pelo menos 8 caracteres e até 72 bytes UTF-8.");
             return;
         }
 
@@ -114,13 +125,17 @@ public class CadastroActivity extends BaseActivity {
 
     private void concluirCadastro(AccountSession session) {
         if (isFinishing() || isDestroyed()) return;
-        Sessao.entrar(session);
+        if (!Sessao.entrar(session)) { setEnviando(false); toast("Conta criada. Não foi possível guardar a sessão; entre novamente."); return; }
         toast(R.string.cadastro_sucesso);
         Navegacao.abrirHome(this, session.getPerfil());
     }
 
     private void setEnviando(boolean enviando) {
         binding.btnFinalizar.setEnabled(!enviando);
+        for (EditText field : new EditText[]{binding.etNome, binding.etEmail, binding.etTelefone,
+                binding.etDocumento, binding.etDataNascimento, binding.etSenha}) field.setEnabled(!enviando);
+        binding.togglePerfil.btnOpcaoPaciente.setEnabled(!enviando);
+        binding.togglePerfil.btnOpcaoNutricionista.setEnabled(!enviando);
         binding.btnFinalizar.setText(enviando ? R.string.aguarde : R.string.finalizar_cadastro);
     }
 }

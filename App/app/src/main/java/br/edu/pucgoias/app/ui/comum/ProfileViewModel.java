@@ -10,7 +10,7 @@ import org.json.*;
 
 public class ProfileViewModel extends ViewModel {
     public final MutableLiveData<Integer> changes = new MutableLiveData<>(0);
-    public String name = "", email = "", phone = "", birth = "", currentPassword = "", newPassword = "", error;
+    public String name = "", email = "", phone = "", birth = "", document = "", currentPassword = "", newPassword = "", error;
     public boolean loaded, busy, done, reauthenticate;
     private String originalEmail;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -38,9 +38,11 @@ public class ProfileViewModel extends ViewModel {
                 busy = false;
                 try {
                     JSONObject value = new JSONObject(body);
+                    Sessao.atualizarPerfil(value);
                     name = value.optString("fullName"); email = value.optString("email"); originalEmail = email;
-                    phone = value.optString("phone", "");
-                    String date = value.optString("birthDate", "");
+                    document = RecordFormatting.value(value, "document");
+                    phone = RecordFormatting.value(value, "phone");
+                    String date = RecordFormatting.value(value, "birthDate");
                     birth = date.isEmpty() ? "" : java.time.LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu"));
                     loaded = true;
                     if (save) { Sessao.setNomeUsuario(name); currentPassword = ""; newPassword = ""; done = true; }

@@ -31,7 +31,7 @@ abstract class ClinicalMobileContract {
         String email = unique + "@example.org";
         JsonNode a = call("POST", "/api/v1/auth/register", null, Map.of("fullName", "Pessoa " + unique,
                 "email", email, "password", "SenhaTeste123", "document", unique.substring(0, 28), "role", role), 201);
-        JsonNode session = call("POST", "/api/v1/auth/mobile-session", null, Map.of("email", email, "password", "SenhaTeste123"), 200);
+        JsonNode session = call("POST", "/api/v1/auth/mobile-session", null, Map.of("email", email, "password", "SenhaTeste123", "role", role), 200);
         return new Account(a.path("id").asText(), session.path("accessToken").asText(), email);
     }
     String invite(Account n, Account p) throws Exception {
@@ -112,8 +112,8 @@ abstract class ClinicalMobileContract {
         call("PATCH", "/api/v1/me", p.token(), Map.of("fullName", "Nome alterado", "email", p.email(), "newPassword", "NovaSenha123", "currentPassword", "Incorreta123"), 400);
         call("PATCH", "/api/v1/me", p.token(), Map.of("fullName", "Nome alterado", "email", p.email(), "newPassword", "NovaSenha123", "currentPassword", "SenhaTeste123"), 200);
         call("GET", "/api/v1/me", p.token(), null, 401);
-        call("POST", "/api/v1/auth/mobile-session", null, Map.of("email", p.email(), "password", "SenhaTeste123"), 400);
-        String token = call("POST", "/api/v1/auth/mobile-session", null, Map.of("email", p.email(), "password", "NovaSenha123"), 200).path("accessToken").asText();
+        call("POST", "/api/v1/auth/mobile-session", null, Map.of("email", p.email(), "password", "SenhaTeste123", "role", "PACIENTE"), 400);
+        String token = call("POST", "/api/v1/auth/mobile-session", null, Map.of("email", p.email(), "password", "NovaSenha123", "role", "PACIENTE"), 200).path("accessToken").asText();
         assertEquals(p.id(), call("GET", "/api/v1/me", token, null, 200).path("id").asText());
         call("POST", "/api/v1/auth/logout", token, null, 204);
         call("GET", "/api/v1/me", token, null, 401);

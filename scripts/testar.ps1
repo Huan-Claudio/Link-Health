@@ -476,9 +476,11 @@ function Select-Device([string]$Adb, [string]$Sdk) {
     $avds = @((Invoke-Tool $emulator @('-list-avds')) -split '\r?\n' | Where-Object { $_.Trim() })
     if (-not $avds.Count) { throw 'Configure um emulador no Device Manager uma vez, ou conecte um celular com Depuracao USB.' }
     $avd = $avds[0].Trim()
-    Write-Host "Abrindo emulador $avd..."
+    Write-Host "Abrindo emulador $avd sem restaurar estado antigo (dados preservados)..."
     # Janela interativa: o usuario precisa ver e testar o aplicativo no emulador.
-    $null = Start-Process -FilePath $emulator -ArgumentList @('-avd', "`"$avd`"") -WindowStyle Normal `
+    # Quick Boot pode restaurar uma transicao grafica presa e deixar o app preto.
+    # Cold boot reinicia o Android; nao apaga apps, sessoes ou arquivos do AVD.
+    $null = Start-Process -FilePath $emulator -ArgumentList @('-avd', "`"$avd`"", '-no-snapshot-load', '-no-snapshot-save') -WindowStyle Normal `
         -RedirectStandardOutput (Join-Path $script:Work 'emulator.log') `
         -RedirectStandardError (Join-Path $script:Work 'emulator-error.log')
     $limit = [DateTime]::UtcNow.AddSeconds(180)

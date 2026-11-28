@@ -34,6 +34,9 @@ public class UserAccountService {
             String password,
             AccountRole role) {
         validatePassword(password);
+        if (password.length() < 8) throw new InvalidRequestException("A senha deve ter pelo menos 8 caracteres.");
+        if (birthDate != null && !birthDate.isBefore(LocalDate.now()))
+            throw new InvalidRequestException("Informe uma data de nascimento anterior a hoje.");
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
         String normalizedDocument = document.trim().toUpperCase(Locale.ROOT);
         if (repository.findByEmail(normalizedEmail).isPresent()) {
@@ -63,6 +66,13 @@ public class UserAccountService {
         if (!passwordEncoder.matches(password, account.passwordHash())) {
             throw new InvalidRequestException("E-mail ou senha inválidos.");
         }
+        return account;
+    }
+
+    public UserAccount checkCredentials(String email, String password, AccountRole role) {
+        UserAccount account = checkCredentials(email, password);
+        if (role == null || account.role() != role)
+            throw new InvalidRequestException("E-mail, senha ou perfil inválidos. Confira Paciente/Nutricionista.");
         return account;
     }
 

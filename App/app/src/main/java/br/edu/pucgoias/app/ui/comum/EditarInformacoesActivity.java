@@ -26,6 +26,9 @@ public class EditarInformacoesActivity extends BaseActivity {
         if (!Sessao.temSessaoRemota()) { finish(); return; }
         binding = ActivityEditarInformacoesBinding.inflate(getLayoutInflater()); setContentView(binding.getRoot());
         configurarHeader(binding.header, R.string.editar_informacoes);
+        binding.tvLabelDocumentoPerfil.setText(Sessao.getPerfil() == br.edu.pucgoias.app.model.Perfil.NUTRICIONISTA
+                ? R.string.label_crn : R.string.label_cpf);
+        binding.etDocumentoPerfil.setEnabled(false);
         Formatador.configurarCampoData(this, binding.etDataNascimento);
         model = new ViewModelProvider(this).get(ProfileViewModel.class);
         binding.etNome.addTextChangedListener(new TextoAlterado(v -> model.name = v));
@@ -40,6 +43,7 @@ public class EditarInformacoesActivity extends BaseActivity {
                 filled = true;
                 binding.etNome.setText(model.name); binding.etEmail.setText(model.email); binding.etTelefone.setText(model.phone);
                 binding.etDataNascimento.setText(model.birth); binding.etSenhaAtual.setText(model.currentPassword); binding.etNovaSenha.setText(model.newPassword);
+                binding.etDocumentoPerfil.setText(model.document);
             }
             boolean editable = model.loaded && !model.busy;
             binding.etNome.setEnabled(editable); binding.etEmail.setEnabled(editable); binding.etTelefone.setEnabled(editable);

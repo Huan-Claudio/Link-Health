@@ -1,6 +1,8 @@
 package br.edu.pucgoias.linkhealth.config;
 
 import br.edu.pucgoias.linkhealth.domain.UserAccount;
+import br.edu.pucgoias.linkhealth.domain.UserAccountRepository;
+import br.edu.pucgoias.linkhealth.domain.MobileSessionRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -9,29 +11,34 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 /**
- * Mantém sessões temporárias do aplicativo. O token puro só é devolvido no login;
+ * Mantém sessões revogáveis do aplicativo. O token puro só é devolvido no login;
  * no servidor é guardado somente um hash SHA-256, nunca o token original.
  */
 @Service
 @Profile({"local", "postgres"})
 public class MobileSessionService {
 
-    private static final Duration DURATION = Duration.ofHours(12);
+    private static final Duration DURATION = Duration.ofDays(30);
     private static final SecureRandom RANDOM = new SecureRandom();
-    private final ConcurrentMap<String, StoredSession> sessions = new ConcurrentHashMap<>();
+    private final MobileSessionRepository sessions;
+    private final UserAccountRepository accounts;
+
+    public MobileSessionService(MobileSessionRepository sessions, UserAccountRepository accounts) {
+        this.sessions = sessions;
+        this.accounts = accounts;
+    }
 
     public IssuedSession create(UserAccount account) {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         Instant expiresAt = Instant.now().plus(DURATION);
-        sessions.put(hash(token), new StoredSession(new MobilePrincipal(account.id(), account.role()), expiresAt));
+        sessions.deleteExpired(Instant.now());
+        sessions.save(new MobileSessionRepository.Stored(hash(token), account.id(), expiresAt));
         return new IssuedSession(token, expiresAt);
     }
 
@@ -40,15 +47,16 @@ public class MobileSessionService {
             return Optional.empty();
         }
         String tokenHash = hash(token);
-        StoredSession session = sessions.get(tokenHash);
+        var session = sessions.find(tokenHash).orElse(null);
         if (session == null) {
             return Optional.empty();
         }
         if (!session.expiresAt().isAfter(Instant.now())) {
-            sessions.remove(tokenHash, session);
+            sessions.delete(tokenHash);
             return Optional.empty();
         }
-        return Optional.of(session.principal());
+        // O papel vem da conta persistida, nunca de um perfil escolhido pelo cliente.
+        return accounts.findById(session.accountId()).map(a -> new MobilePrincipal(a.id(), a.role()));
     }
 
     private static String hash(String token) {
@@ -61,14 +69,12 @@ public class MobileSessionService {
     }
 
     public void revokeAccount(java.util.UUID id) {
-        sessions.entrySet().removeIf(e -> e.getValue().principal().accountId().equals(id));
+        sessions.deleteByAccount(id);
     }
 
-    public void revoke(String token) { sessions.remove(hash(token)); }
+    public void revoke(String token) { if (token != null && !token.isBlank()) sessions.delete(hash(token)); }
 
     public record IssuedSession(String token, Instant expiresAt) {
     }
 
-    private record StoredSession(MobilePrincipal principal, Instant expiresAt) {
-    }
 }

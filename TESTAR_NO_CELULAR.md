@@ -158,7 +158,9 @@ com `app -Serial ...` (ADB) e o celular com `app -Rede -Serial ...`.
 - `api` sem `-Rede` reinicia a API em loopback, encerrando o acesso do celular por Wi-Fi.
 - `status` mostra a escuta da API, porta do banco, última URL instalada e pasta dos logs.
 - `parar` encerra somente os processos desse ambiente, mantendo dados e chaves.
-- Reiniciar a API invalida os tokens em memória: entre novamente no app.
+- Na etapa 2, os tokens válidos são persistidos no PostgreSQL por até 30 dias.
+  Reiniciar a API preserva a sessão; sair da conta, expirar o token ou trocar
+  e-mail/senha exige novo login.
 - Se o IP do PC mudar, gere/instale novamente o APK de rede. Se IP/porta continuarem
   iguais, basta iniciar `api -Rede`; não é preciso reinstalar diariamente.
 - Um Run comum no Android Studio pode substituir o APK por outra configuração.
@@ -214,7 +216,7 @@ de implantação; a liberação de HTTP e a permissão de rede local permanecem 
 | PC alcança seu próprio IP, mas celular não | Isso não prova passagem pelo firewall. Confira isolamento do Wi-Fi, VPN e perfil da rede. |
 | HTTP 401 na rota de saúde | A rede chegou à API; essa rota exige autenticação. Faça login no aplicativo. |
 | Falha só no app em Android 17+ | Confira a permissão Dispositivos próximos/rede local e a URL do APK. |
-| Credenciais não funcionam | Confira se está no banco habitual ou de testes; reinício da API exige novo login. |
+| Credenciais não funcionam | Confira banco, perfil selecionado e senha. Sessão expirada/revogada exige novo login. |
 | Múltiplas redes/dispositivos | Informe `-Endereco` e/ou `-Serial`; não escolha IP ao acaso. |
 | Porta ocupada | O script não encerra outros programas. Confira `status` e os logs antes de agir. |
 | Emulador com tela preta ou janela sem foco | Use Cold Boot no Device Manager e repita. Não use Wipe Data para resolver um problema de renderização. |
