@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Profile({"local", "postgres"})
@@ -23,6 +24,7 @@ public class FollowUpService {
         this.accounts = accounts;
     }
 
+    @Transactional
     public synchronized FollowUp invite(UUID nutritionistId, UUID patientId, String objective, Integer waterGoalMl) {
         if (accounts.find(nutritionistId).role() != AccountRole.NUTRICIONISTA) {
             throw new InvalidRequestException("O convite deve ser feito por um nutricionista.");
@@ -43,8 +45,9 @@ public class FollowUpService {
                 FollowUpStatus.PENDENTE, normalizeObjective(objective), waterGoalMl, Instant.now()));
     }
 
+    @Transactional
     public synchronized FollowUp respond(UUID followUpId, UUID patientId, boolean accept) {
-        FollowUp current = find(followUpId);
+        FollowUp current = lock(followUpId);
         if (!current.patientId().equals(patientId)) {
             throw new InvalidRequestException("O convite não pertence a este paciente.");
         }
@@ -56,6 +59,7 @@ public class FollowUpService {
                 current.objective(), current.waterGoalMl(), current.invitedAt()));
     }
 
+    @Transactional
     public synchronized FollowUp updateDetails(UUID followUpId, UUID nutritionistId,
             String objective, Integer waterGoalMl) {
         FollowUp current = requireActiveNutritionist(followUpId, nutritionistId);
@@ -66,6 +70,7 @@ public class FollowUpService {
                 current.status(), normalizeObjective(objective), waterGoalMl, current.invitedAt()));
     }
 
+    @Transactional
     public synchronized FollowUp deactivate(UUID followUpId, UUID nutritionistId) {
         FollowUp current = requireActiveNutritionist(followUpId, nutritionistId);
         return repository.save(new FollowUp(current.id(), current.nutritionistId(), current.patientId(),
@@ -84,7 +89,7 @@ public class FollowUpService {
     }
 
     private FollowUp requireActiveNutritionist(UUID followUpId, UUID nutritionistId) {
-        FollowUp current = find(followUpId);
+        FollowUp current = lock(followUpId);
         if (!current.nutritionistId().equals(nutritionistId)) {
             throw new InvalidRequestException("O acompanhamento não pertence a este nutricionista.");
         }
@@ -96,6 +101,12 @@ public class FollowUpService {
 
     public FollowUp find(UUID id) {
         return repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Acompanhamento não encontrado."));
+    }
+
+    private FollowUp lock(UUID id) {
+        // O bloqueio permanece ate commit/rollback, inclusive entre instancias da API.
+        return repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Acompanhamento não encontrado."));
     }
 

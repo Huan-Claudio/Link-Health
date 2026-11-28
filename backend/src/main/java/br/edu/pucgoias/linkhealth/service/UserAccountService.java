@@ -123,10 +123,11 @@ public class UserAccountService {
             return List.of();
         }
         String digits = text.replaceAll("\\D", "");
+        boolean cpfQuery = !digits.isEmpty() && text.matches("[0-9.\\-\\s]+");
         return repository.findByRole(AccountRole.PACIENTE).stream()
-                .filter(account -> account.fullName().toLowerCase(Locale.ROOT).startsWith(text)
-                        || account.email().startsWith(text)
-                        || (!digits.isEmpty() && account.document().replaceAll("\\D", "").startsWith(digits)))
+                .filter(account -> cpfQuery
+                        ? account.document().replaceAll("\\D", "").startsWith(digits)
+                        : account.fullName().toLowerCase(Locale.ROOT).startsWith(text) || account.email().startsWith(text))
                 .toList();
     }
 }

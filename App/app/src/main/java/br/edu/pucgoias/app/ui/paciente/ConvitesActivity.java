@@ -70,10 +70,10 @@ public class ConvitesActivity extends BaseActivity {
             h.b.tvAvatar.setText(name.isEmpty() ? "" : name.substring(0, 1));
             boolean actionable = nutritionist ? status.equals("ATIVO") : status.equals("PENDENTE");
             h.b.btnAdicionar.setVisibility(actionable ? View.VISIBLE : View.GONE);
-            h.b.btnAdicionar.setEnabled(!model.pending && !model.loading);
+            h.b.btnAdicionar.setEnabled(model.loaded && !model.pending && !model.loading);
             h.b.btnAdicionar.setContentDescription(nutritionist ? "Encerrar acompanhamento de " + name : "Responder convite de " + name);
             h.b.btnAdicionar.setOnClickListener(v -> select(link));
-            h.itemView.setOnClickListener(v -> { if (!model.pending && !model.loading) select(link); });
+            h.itemView.setOnClickListener(v -> { if (model.loaded && !model.pending && !model.loading) select(link); });
         }
         @Override public int getItemCount() { return model.links.length(); }
     }

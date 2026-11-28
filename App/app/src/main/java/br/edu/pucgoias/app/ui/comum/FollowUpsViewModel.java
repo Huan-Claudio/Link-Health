@@ -19,19 +19,31 @@ public class FollowUpsViewModel extends ViewModel {
     private final ClinicalApi api = new ClinicalApi();
     private int generation;
     private boolean cleared;
+    private String linksError;
 
     private void changed() { if (!cleared) changes.setValue(changes.getValue() + 1); }
-    public void load() {
+    public void load() { load(null); }
+    private void load(String notice) {
         if (loading || pending) return;
-        loading = true; error = null; changed();
-        api.request("GET", "/api/v1/me/follow-ups", null, callback(body -> {
-            links = new JSONArray(body); loaded = true;
-        }, false));
+        loading = true; error = notice; changed();
+        api.request("GET", "/api/v1/me/follow-ups", null, new ClinicalApi.Callback() {
+            public void success(String body) { main.post(() -> {
+                if (cleared) return;
+                loading = false;
+                try { links = new JSONArray(body); loaded = true; linksError = null; error = notice; }
+                catch (JSONException e) { loaded = false; linksError = "Resposta inválida do servidor."; error = linksError; }
+                changed();
+            }); }
+            public void error(String message) { main.post(() -> {
+                if (cleared) return;
+                loading = false; loaded = false; linksError = message; error = message; changed();
+            }); }
+        });
     }
     public void search(String text) {
         query = text.trim();
         int version = ++generation;
-        results = new JSONArray(); searching = !query.isEmpty(); error = null; changed();
+        results = new JSONArray(); searching = !query.isEmpty(); error = linksError; changed();
         if (query.isEmpty()) return;
         final String term = query;
         main.postDelayed(() -> {
@@ -61,6 +73,7 @@ public class FollowUpsViewModel extends ViewModel {
         return "";
     }
     public void invite(String patient) {
+        if (!status(patient).isEmpty()) return;
         mutate("/api/v1/follow-ups", ClinicalApi.body("nutritionistId", Sessao.getUsuarioId(), "patientId", patient));
     }
     public void respond(String id, boolean accept) {
@@ -70,24 +83,37 @@ public class FollowUpsViewModel extends ViewModel {
         mutate("/api/v1/follow-ups/" + id + "/deactivate", ClinicalApi.body("nutritionistId", Sessao.getUsuarioId()));
     }
     private void mutate(String path, JSONObject body) {
-        if (pending || loading) return;
+        if (pending || loading || !loaded) return;
         pending = true; error = null; changed();
-        api.request("POST", path, body, callback(value -> {}, true));
-    }
-    private interface Result { void accept(String body) throws JSONException; }
-    private ClinicalApi.Callback callback(Result result, boolean reload) {
-        return new ClinicalApi.Callback() {
+        api.request("POST", path, body, new ClinicalApi.Callback() {
             public void success(String body) { main.post(() -> {
                 if (cleared) return;
-                loading = false; pending = false;
-                try { result.accept(body); } catch (JSONException e) { error = "Resposta inválida do servidor."; }
-                changed(); if (reload) load();
+                pending = false;
+                String notice = null;
+                try { mergeMutation(new JSONObject(body)); }
+                catch (JSONException e) { notice = "Atualize para confirmar o resultado da operação."; }
+                load(notice);
             }); }
             public void error(String message) { main.post(() -> {
                 if (cleared) return;
-                loading = false; pending = false; error = message; changed();
+                pending = false;
+                // A gravacao pode ter ocorrido mesmo se a resposta se perdeu na rede.
+                // Reconsulta o estado antes de permitir outra operacao sobre o convite.
+                load(message);
             }); }
-        };
+        });
+    }
+    private void mergeMutation(JSONObject saved) throws JSONException {
+        String id = saved.getString("id");
+        for (int i = 0; i < links.length(); i++) {
+            JSONObject link = links.getJSONObject(i);
+            if (id.equals(link.optString("id"))) {
+                java.util.Iterator<String> keys = saved.keys();
+                while (keys.hasNext()) { String key = keys.next(); link.put(key, saved.get(key)); }
+                return; // Preserva os nomes enquanto a consulta completa esta em andamento.
+            }
+        }
+        links.put(saved);
     }
     @Override protected void onCleared() { cleared = true; generation++; main.removeCallbacksAndMessages(null); }
 }

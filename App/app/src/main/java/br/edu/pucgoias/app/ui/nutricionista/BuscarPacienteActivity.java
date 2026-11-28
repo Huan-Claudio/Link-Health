@@ -42,4 +42,8 @@ public class BuscarPacienteActivity extends BaseActivity {
         });
         if (!model.loaded) model.load();
     }
+    @Override protected void onResume() {
+        super.onResume();
+        if (model != null && model.loaded) model.load();
+    }
 }

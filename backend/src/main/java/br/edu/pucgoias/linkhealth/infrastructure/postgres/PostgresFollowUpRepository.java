@@ -27,6 +27,12 @@ public class PostgresFollowUpRepository implements FollowUpRepository {
     }
 
     @Override
+    @Transactional
+    public Optional<FollowUp> findByIdForUpdate(UUID id) {
+        return repository.findByIdForUpdate(id).map(FollowUpEntity::toDomain);
+    }
+
+    @Override
     public List<FollowUp> findByNutritionistId(UUID nutritionistId) {
         return repository.findAllByNutritionistIdOrderByInvitedAtAsc(nutritionistId).stream()
                 .map(FollowUpEntity::toDomain).toList();

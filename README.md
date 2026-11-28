@@ -7,6 +7,9 @@ mantendo o notebook ligado como servidor na mesma rede.
 Cadastro, validação do perfil no login, sessão automática e edição de dados/imagem:
 [roteiro da etapa 2](ETAPA_2_CADASTRO_LOGIN_PERFIL.md).
 
+Busca de pacientes, envio e aceite de convites e vínculo com o nutricionista:
+[roteiro da etapa 3](ETAPA_3_CONVITES_E_VINCULO.md).
+
 ## Como rodar os testes no seu computador
 
 No GitHub Desktop, receba as alterações pela branch combinada com a equipe: **Fetch origin** e depois **Pull origin**, quando aparecer.
