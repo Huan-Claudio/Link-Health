@@ -6,6 +6,7 @@ import br.edu.pucgoias.linkhealth.domain.MealPlanRepository;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import jakarta.persistence.EntityManager;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
@@ -16,14 +17,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PostgresMealPlanRepository implements MealPlanRepository {
     private final MealPlanJpaSpringRepository repository;
+    private final EntityManager entities;
 
-    public PostgresMealPlanRepository(MealPlanJpaSpringRepository repository) {
+    public PostgresMealPlanRepository(MealPlanJpaSpringRepository repository, EntityManager entities) {
         this.repository = repository;
+        this.entities = entities;
     }
 
     @Override
     public Optional<MealPlan> findById(UUID id) {
         return repository.findById(id).map(MealPlanEntity::toDomain);
+    }
+
+    @Override @Transactional public Optional<MealPlan> findFresh(UUID id) {
+        return repository.findById(id).map(entity -> { entities.refresh(entity); return entity.toDomain(); });
     }
 
     @Override
@@ -44,7 +51,7 @@ public class PostgresMealPlanRepository implements MealPlanRepository {
     @Override
     @Transactional
     public MealPlan activate(MealPlan plan) {
-        repository.findAllByFollowUpIdAndActiveTrue(plan.followUpId()).forEach(MealPlanEntity::deactivate);
+        repository.findAllByFollowUpIdAndActiveTrue(plan.followUpId()).forEach(p -> p.deactivate(plan.publishedAt()));
         repository.flush();
         return save(plan);
     }

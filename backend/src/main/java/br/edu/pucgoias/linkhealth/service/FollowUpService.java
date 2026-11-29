@@ -7,6 +7,8 @@ import br.edu.pucgoias.linkhealth.domain.FollowUp;
 import br.edu.pucgoias.linkhealth.domain.FollowUpRepository;
 import br.edu.pucgoias.linkhealth.domain.FollowUpStatus;
 import java.time.Instant;
+import java.time.Clock;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
@@ -18,10 +20,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class FollowUpService {
     private final FollowUpRepository repository;
     private final UserAccountService accounts;
+    private final Clock clock;
 
     public FollowUpService(FollowUpRepository repository, UserAccountService accounts) {
+        this(repository, accounts, Clock.systemUTC());
+    }
+    @Autowired
+    public FollowUpService(FollowUpRepository repository, UserAccountService accounts, Clock clock) {
         this.repository = repository;
         this.accounts = accounts;
+        this.clock = clock;
     }
 
     @Transactional
@@ -44,7 +52,7 @@ public class FollowUpService {
             throw new InvalidRequestException("A meta de água deve ser maior que zero.");
         }
         return repository.save(new FollowUp(UUID.randomUUID(), nutritionistId, patientId,
-                FollowUpStatus.PENDENTE, normalizeObjective(objective), waterGoalMl, Instant.now()));
+                FollowUpStatus.PENDENTE, normalizeObjective(objective), waterGoalMl, clock.instant()));
     }
 
     @Transactional
@@ -98,7 +106,8 @@ public class FollowUpService {
 
     private FollowUp withStatus(FollowUp current, FollowUpStatus status) {
         return new FollowUp(current.id(), current.nutritionistId(), current.patientId(), status,
-                current.objective(), current.waterGoalMl(), current.invitedAt());
+                current.objective(), current.waterGoalMl(), current.invitedAt(),
+                status == FollowUpStatus.INATIVO ? clock.instant() : current.endedAt());
     }
 
     public boolean availableForInvitation(UUID patientId) {
@@ -133,6 +142,13 @@ public class FollowUpService {
         if (current.status() != FollowUpStatus.ATIVO) {
             throw new InvalidRequestException("É necessário um acompanhamento ativo.");
         }
+    }
+
+    @Transactional
+    public FollowUp lockActive(UUID id) {
+        FollowUp current = lockForPatient(id);
+        requireActive(current);
+        return current;
     }
 
     public FollowUp find(UUID id) {

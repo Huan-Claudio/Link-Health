@@ -116,7 +116,9 @@ class PostgresMealPlanPersistenceTest {
     void activationIsAtomicAndKeepsOneActivePlanWithValidMeals() throws Exception {
         UUID followUpId = activeFollowUp();
         MealPlan first = plans.createDraft(followUpId);
+        UUID incomplete = addMeal(first.id(), "Refeição incompleta", 8);
         assertThrows(InvalidRequestException.class, () -> plans.activate(first.id()));
+        plans.removeMeal(first.id(), incomplete);
         fill(first.id());
         mockMvc.perform(post("/api/v1/meal-plans/{id}/activate", first.id()).header("X-API-Key", API_KEY))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));

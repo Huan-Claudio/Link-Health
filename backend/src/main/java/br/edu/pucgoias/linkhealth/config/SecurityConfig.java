@@ -104,6 +104,8 @@ public class SecurityConfig {
                                                 "/api/v1/patients/*/water-intakes/**",
                                                 "/api/v1/patients/*/meal-records",
                                                 "/api/v1/patients/*/meal-records/**",
+                                                "/api/v1/patients/*/meal-completions",
+                                                "/api/v1/patients/*/daily-notes",
                                                 "/api/v1/patients/*/weight-records",
                                                 "/api/v1/patients/*/weight-records/**",
                                                 "/api/v1/patients/*/evolution-photos",

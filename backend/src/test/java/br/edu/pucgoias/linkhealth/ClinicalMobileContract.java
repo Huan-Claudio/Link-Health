@@ -71,12 +71,12 @@ abstract class ClinicalMobileContract {
         call("POST", plans, n2.token(), null, 403);
         String id = call("POST", plans, n.token(), null, 201).path("id").asText(), path = "/api/v1/meal-plans/" + id;
         call("GET", path, p.token(), null, 403);
-        call("POST", path + "/activate", n.token(), null, 400);
         String firstMeal = null;
         for (int i = 0; i < 3; i++) {
             JsonNode plan = call("POST", path + "/meals", n.token(), Map.of("name", "Refeicao " + i, "time", "08:00:00"), 200);
             String meal = plan.path("meals").get(i).path("id").asText();
             if (firstMeal == null) firstMeal = meal;
+            if (i == 0) call("POST", path + "/activate", n.token(), null, 400);
             call("POST", path + "/meals/" + meal + "/items", n.token(), Map.of("description", "Fruta"), 200);
         }
         call("PUT", path + "/meals/" + firstMeal, n.token(), Map.of("name", "Cafe", "time", "07:30:00"), 200);

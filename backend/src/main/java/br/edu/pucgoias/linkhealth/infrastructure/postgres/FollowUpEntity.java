@@ -36,6 +36,8 @@ public class FollowUpEntity {
     @Column(name = "invited_at", nullable = false)
     private Instant invitedAt;
 
+    @Column(name = "ended_at") private Instant endedAt;
+
     protected FollowUpEntity() {
     }
 
@@ -48,10 +50,11 @@ public class FollowUpEntity {
         entity.objective = followUp.objective();
         entity.waterGoalMl = followUp.waterGoalMl();
         entity.invitedAt = followUp.invitedAt();
+        entity.endedAt = followUp.endedAt();
         return entity;
     }
 
     FollowUp toDomain() {
-        return new FollowUp(id, nutritionistId, patientId, status, objective, waterGoalMl, invitedAt);
+        return new FollowUp(id, nutritionistId, patientId, status, objective, waterGoalMl, invitedAt, endedAt);
     }
 }

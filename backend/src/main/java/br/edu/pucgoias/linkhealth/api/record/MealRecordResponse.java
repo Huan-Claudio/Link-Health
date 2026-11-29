@@ -12,11 +12,11 @@ public record MealRecordResponse(
         Instant consumedAt,
         String notes,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt, UUID logicalMealId, boolean completed) {
 
     static MealRecordResponse from(MealRecord record) {
         return new MealRecordResponse(
                 record.id(), record.patientId(), record.mealPlanItemId(), record.mealName(), record.consumedAt(),
-                record.notes(), record.createdAt(), record.updatedAt());
+                record.notes(), record.createdAt(), record.updatedAt(), record.logicalMealId(), record.completed());
     }
 }

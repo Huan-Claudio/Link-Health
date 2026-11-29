@@ -5,7 +5,11 @@ import br.edu.pucgoias.linkhealth.api.error.ResourceNotFoundException;
 import br.edu.pucgoias.linkhealth.domain.MealRecord;
 import br.edu.pucgoias.linkhealth.domain.MealRecordRepository;
 import br.edu.pucgoias.linkhealth.domain.PatientRecordLock;
+import br.edu.pucgoias.linkhealth.domain.PlannedMeal;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -19,14 +23,16 @@ public class MealRecordService {
     private final PatientAccessService access;
     private final PatientPlannedMealsService plannedMeals;
     private final PatientRecordLock lock;
+    private final Clock clock;
 
     public MealRecordService(MealRecordRepository repository, UserAccountService accounts,
-            PatientAccessService access, PatientPlannedMealsService plannedMeals, PatientRecordLock lock) {
+            PatientAccessService access, PatientPlannedMealsService plannedMeals, PatientRecordLock lock, Clock clock) {
         this.repository = repository;
         this.accounts = accounts;
         this.access = access;
         this.plannedMeals = plannedMeals;
         this.lock = lock;
+        this.clock = clock;
     }
 
     public List<MealRecord> list(UUID patientId) {
@@ -43,15 +49,19 @@ public class MealRecordService {
             Instant consumedAt,
             String notes) {
         prepareWrite(patientId);
-        if (mealPlanItemId != null && plannedMeals.list(patientId).stream().noneMatch(m -> m.id().equals(mealPlanItemId))) {
+        PlannedMeal linked = mealPlanItemId == null ? null : plannedMeals.list(patientId).stream()
+                .filter(m -> m.id().equals(mealPlanItemId)).findFirst().orElse(null);
+        if (mealPlanItemId != null && linked == null) {
             throw new InvalidRequestException("A refeição informada não pertence a um plano ativo deste paciente.");
         }
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         Instant effectiveConsumedAt = defaultToNow(consumedAt);
-        requireUniqueCompletion(patientId, null, mealPlanItemId, effectiveConsumedAt);
+        if (linked != null) plannedMeals.forCompletion(patientId, mealPlanItemId,
+                effectiveConsumedAt.atZone(RecordDates.zone(RecordDates.DEFAULT_ZONE)).toLocalDate());
+        requireUniqueCompletion(patientId, null, linked == null ? null : linked.logicalId(), effectiveConsumedAt);
         MealRecord record = new MealRecord(
                 UUID.randomUUID(), patientId, mealPlanItemId, mealName.trim(), effectiveConsumedAt,
-                trimToNull(notes), now, now);
+                trimToNull(notes), now, now, linked == null ? null : linked.logicalId(), true);
         return repository.save(record);
     }
 
@@ -68,14 +78,18 @@ public class MealRecordService {
         }
 
         MealRecord current = find(patientId, recordId);
-        requireUniqueCompletion(patientId, recordId, current.mealPlanItemId(),
+        if (consumedAt != null && current.mealPlanItemId() != null) {
+            plannedMeals.forCompletion(patientId, current.mealPlanItemId(),
+                    consumedAt.atZone(RecordDates.zone(RecordDates.DEFAULT_ZONE)).toLocalDate());
+        }
+        requireUniqueCompletion(patientId, recordId, current.logicalMealId(),
                 consumedAt == null ? current.consumedAt() : consumedAt);
         MealRecord updated = new MealRecord(
                 current.id(), current.patientId(), current.mealPlanItemId(),
                 mealName == null ? current.mealName() : mealName.trim(),
                 consumedAt == null ? current.consumedAt() : consumedAt,
                 notes == null ? current.notes() : trimToNull(notes),
-                current.createdAt(), Instant.now());
+                current.createdAt(), clock.instant(), current.logicalMealId(), current.completed());
         return repository.save(updated);
     }
 
@@ -96,7 +110,7 @@ public class MealRecordService {
         var zone = RecordDates.zone(RecordDates.DEFAULT_ZONE);
         var day = consumedAt.atZone(zone).toLocalDate();
         if (repository.findByPatientId(patientId).stream().anyMatch(r -> !r.id().equals(ignoredId)
-                && plannedMealId.equals(r.mealPlanItemId()) && r.consumedAt().atZone(zone).toLocalDate().equals(day))) {
+                && plannedMealId.equals(r.logicalMealId()) && r.consumedAt().atZone(zone).toLocalDate().equals(day))) {
             throw new InvalidRequestException("Esta refeição do plano já foi marcada como realizada neste dia.");
         }
     }
@@ -107,10 +121,32 @@ public class MealRecordService {
     }
 
     private Instant defaultToNow(Instant value) {
-        return value == null ? Instant.now() : value;
+        return value == null ? clock.instant() : value;
     }
 
     private String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /** Define o estado, sem alternar nem apagar observacoes. Repetir o mesmo envio e idempotente. */
+    @Transactional
+    public synchronized MealRecord complete(UUID patientId, UUID plannedMealId, LocalDate requestedDay, boolean completed) {
+        prepareWrite(patientId);
+        var zone = RecordDates.zone(RecordDates.DEFAULT_ZONE);
+        LocalDate today = LocalDate.now(clock.withZone(zone));
+        LocalDate day = requestedDay == null ? today : requestedDay;
+        if (day.isAfter(today)) throw new InvalidRequestException("A refeição não pode ser marcada em um dia futuro.");
+        PlannedMeal meal = plannedMeals.forCompletion(patientId, plannedMealId, day);
+        MealRecord current = repository.findByPatientId(patientId).stream()
+                .filter(r -> meal.logicalId().equals(r.logicalMealId()) && r.consumedAt().atZone(zone).toLocalDate().equals(day))
+                .max(Comparator.comparing(MealRecord::updatedAt).thenComparing(MealRecord::id)).orElse(null);
+        Instant now = clock.instant();
+        if (current != null) {
+            return repository.save(new MealRecord(current.id(), patientId, current.mealPlanItemId(), current.mealName(),
+                    current.consumedAt(), current.notes(), current.createdAt(), now, meal.logicalId(), completed));
+        }
+        Instant consumed = day.equals(today) ? now : day.atTime(12, 0).atZone(zone).toInstant();
+        return repository.save(new MealRecord(UUID.randomUUID(), patientId, meal.id(), meal.name(), consumed,
+                null, now, now, meal.logicalId(), completed));
     }
 }

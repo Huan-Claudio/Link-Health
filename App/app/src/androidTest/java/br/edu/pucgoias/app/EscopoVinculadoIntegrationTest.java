@@ -173,7 +173,8 @@ public class EscopoVinculadoIntegrationTest {
                                     withContentDescription("Desmarcar realização"),
                                     isDescendantOfA(withTagValue(is("planned-" + id)))))
                     .perform(click());
-            count("meal-records", 0);
+            count("meal-records", 1);
+            assertFalse(items("meal-records").getJSONObject(0).getBoolean("completed"));
         }
     }
 

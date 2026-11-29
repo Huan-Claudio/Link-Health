@@ -22,6 +22,9 @@ public class PlannedMealEntity {
     @Id
     private UUID id;
 
+    @Column(name = "logical_id", nullable = false)
+    private UUID logicalId;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "plan_id", nullable = false)
     private MealPlanEntity plan;
@@ -45,6 +48,7 @@ public class PlannedMealEntity {
     static PlannedMealEntity from(PlannedMeal meal, MealPlanEntity plan, int position) {
         PlannedMealEntity entity = new PlannedMealEntity();
         entity.id = meal.id();
+        entity.logicalId = meal.logicalId();
         entity.plan = plan;
         entity.name = meal.name();
         entity.time = meal.time();
@@ -56,6 +60,6 @@ public class PlannedMealEntity {
     }
 
     PlannedMeal toDomain() {
-        return new PlannedMeal(id, name, time, items.stream().map(MealPlanItemEntity::toDomain).toList());
+        return new PlannedMeal(id, name, time, items.stream().map(MealPlanItemEntity::toDomain).toList(), logicalId);
     }
 }

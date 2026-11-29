@@ -6,6 +6,7 @@ import java.util.UUID;
 
 public interface MealPlanRepository {
     Optional<MealPlan> findById(UUID id);
+    default Optional<MealPlan> findFresh(UUID id) { return findById(id); }
 
     List<MealPlan> findByFollowUpId(UUID followUpId);
 
@@ -13,7 +14,8 @@ public interface MealPlanRepository {
 
     default MealPlan activate(MealPlan plan) {
         findByFollowUpId(plan.followUpId()).stream().filter(MealPlan::active)
-                .forEach(current -> save(new MealPlan(current.id(), current.followUpId(), false, true, current.meals())));
+                .forEach(current -> save(new MealPlan(current.id(), current.followUpId(), false, true, current.meals(),
+                        current.publishedAt(), plan.publishedAt())));
         return save(plan);
     }
 
