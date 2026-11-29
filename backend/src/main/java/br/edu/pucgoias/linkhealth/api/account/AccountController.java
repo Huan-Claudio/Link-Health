@@ -22,11 +22,14 @@ public class AccountController {
     private final UserAccountService service;
     private final br.edu.pucgoias.linkhealth.service.ClinicalAccessService access;
     private final MobileSessionService mobileSessions;
+    private final br.edu.pucgoias.linkhealth.service.FollowUpService followUps;
 
-    public AccountController(UserAccountService service, MobileSessionService mobileSessions, br.edu.pucgoias.linkhealth.service.ClinicalAccessService access) {
+    public AccountController(UserAccountService service, MobileSessionService mobileSessions, br.edu.pucgoias.linkhealth.service.ClinicalAccessService access,
+            br.edu.pucgoias.linkhealth.service.FollowUpService followUps) {
         this.access = access;
         this.service = service;
         this.mobileSessions = mobileSessions;
+        this.followUps = followUps;
     }
 
     @PostMapping("/auth/register")
@@ -49,8 +52,9 @@ public class AccountController {
     }
 
     @GetMapping("/patients/search")
-    public List<AccountResponse> searchPatients(@RequestParam String query) {
+    public List<PatientSearchResponse> searchPatients(@RequestParam String query) {
         access.nutritionist();
-        return service.searchPatients(query).stream().map(AccountResponse::from).toList();
+        return service.searchPatients(query).stream()
+                .map(a -> PatientSearchResponse.from(a, followUps.availableForInvitation(a.id()))).toList();
     }
 }

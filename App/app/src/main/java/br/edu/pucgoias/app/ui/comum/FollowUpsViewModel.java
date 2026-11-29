@@ -33,6 +33,7 @@ public class FollowUpsViewModel extends ViewModel {
                 try { links = new JSONArray(body); loaded = true; linksError = null; error = notice; }
                 catch (JSONException e) { loaded = false; linksError = "Resposta inválida do servidor."; error = linksError; }
                 changed();
+                if (loaded && !query.isEmpty()) search(query);
             }); }
             public void error(String message) { main.post(() -> {
                 if (cleared) return;
@@ -80,7 +81,8 @@ public class FollowUpsViewModel extends ViewModel {
         mutate("/api/v1/follow-ups/" + id + "/response", ClinicalApi.body("patientId", Sessao.getUsuarioId(), "accept", accept));
     }
     public void deactivate(String id) {
-        mutate("/api/v1/follow-ups/" + id + "/deactivate", ClinicalApi.body("nutritionistId", Sessao.getUsuarioId()));
+        String owner = Sessao.getPerfil() == br.edu.pucgoias.app.model.Perfil.PACIENTE ? "patientId" : "nutritionistId";
+        mutate("/api/v1/follow-ups/" + id + "/deactivate", ClinicalApi.body(owner, Sessao.getUsuarioId()));
     }
     private void mutate(String path, JSONObject body) {
         if (pending || loading || !loaded) return;

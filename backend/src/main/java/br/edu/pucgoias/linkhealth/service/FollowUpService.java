@@ -32,6 +32,8 @@ public class FollowUpService {
         if (accounts.find(patientId).role() != AccountRole.PACIENTE) {
             throw new InvalidRequestException("O convite deve ser enviado a um paciente.");
         }
+        repository.lockPatient(patientId);
+        requireAvailable(patientId);
         boolean existing = repository.findByNutritionistId(nutritionistId).stream()
                 .anyMatch(item -> item.patientId().equals(patientId)
                         && (item.status() == FollowUpStatus.PENDENTE || item.status() == FollowUpStatus.ATIVO));
@@ -47,16 +49,25 @@ public class FollowUpService {
 
     @Transactional
     public synchronized FollowUp respond(UUID followUpId, UUID patientId, boolean accept) {
-        FollowUp current = lock(followUpId);
+        FollowUp current = lockForPatient(followUpId);
         if (!current.patientId().equals(patientId)) {
             throw new InvalidRequestException("O convite não pertence a este paciente.");
         }
         if (current.status() != FollowUpStatus.PENDENTE) {
             throw new InvalidRequestException("Este convite já foi respondido.");
         }
-        return repository.save(new FollowUp(current.id(), current.nutritionistId(), current.patientId(),
+        if (accept) requireAvailable(current.patientId());
+        FollowUp saved = repository.save(new FollowUp(current.id(), current.nutritionistId(), current.patientId(),
                 accept ? FollowUpStatus.ATIVO : FollowUpStatus.RECUSADO,
                 current.objective(), current.waterGoalMl(), current.invitedAt()));
+        if (accept) {
+            // Convites anteriores deixam de ser acionaveis; o historico continua salvo.
+            for (FollowUp other : repository.findByPatientId(current.patientId())) {
+                if (!other.id().equals(current.id()) && other.status() == FollowUpStatus.PENDENTE)
+                    repository.save(withStatus(other, FollowUpStatus.INATIVO));
+            }
+        }
+        return saved;
     }
 
     @Transactional
@@ -73,8 +84,29 @@ public class FollowUpService {
     @Transactional
     public synchronized FollowUp deactivate(UUID followUpId, UUID nutritionistId) {
         FollowUp current = requireActiveNutritionist(followUpId, nutritionistId);
-        return repository.save(new FollowUp(current.id(), current.nutritionistId(), current.patientId(),
-                FollowUpStatus.INATIVO, current.objective(), current.waterGoalMl(), current.invitedAt()));
+        return repository.save(withStatus(current, FollowUpStatus.INATIVO));
+    }
+
+    @Transactional
+    public synchronized FollowUp deactivateByPatient(UUID followUpId, UUID patientId) {
+        FollowUp current = lockForPatient(followUpId);
+        if (!current.patientId().equals(patientId))
+            throw new InvalidRequestException("O acompanhamento não pertence a este paciente.");
+        requireActive(current);
+        return repository.save(withStatus(current, FollowUpStatus.INATIVO));
+    }
+
+    private FollowUp withStatus(FollowUp current, FollowUpStatus status) {
+        return new FollowUp(current.id(), current.nutritionistId(), current.patientId(), status,
+                current.objective(), current.waterGoalMl(), current.invitedAt());
+    }
+
+    public boolean availableForInvitation(UUID patientId) {
+        return repository.findByPatientId(patientId).stream().noneMatch(f -> f.status() == FollowUpStatus.ATIVO);
+    }
+    private void requireAvailable(UUID patientId) {
+        if (!availableForInvitation(patientId))
+            throw new InvalidRequestException("Este paciente já possui um nutricionista vinculado. Encerre o vínculo atual antes de um novo convite.");
     }
 
     private String normalizeObjective(String objective) {
@@ -89,14 +121,18 @@ public class FollowUpService {
     }
 
     private FollowUp requireActiveNutritionist(UUID followUpId, UUID nutritionistId) {
-        FollowUp current = lock(followUpId);
+        FollowUp current = lockForPatient(followUpId);
         if (!current.nutritionistId().equals(nutritionistId)) {
             throw new InvalidRequestException("O acompanhamento não pertence a este nutricionista.");
         }
+        requireActive(current);
+        return current;
+    }
+
+    private void requireActive(FollowUp current) {
         if (current.status() != FollowUpStatus.ATIVO) {
             throw new InvalidRequestException("É necessário um acompanhamento ativo.");
         }
-        return current;
     }
 
     public FollowUp find(UUID id) {
@@ -108,6 +144,14 @@ public class FollowUpService {
         // O bloqueio permanece ate commit/rollback, inclusive entre instancias da API.
         return repository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Acompanhamento não encontrado."));
+    }
+
+    private FollowUp lockForPatient(UUID id) {
+        UUID patientId = repository.findPatientId(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Acompanhamento não encontrado."));
+        // Sempre paciente antes do convite: evita deadlocks entre convites distintos.
+        repository.lockPatient(patientId);
+        return lock(id);
     }
 
     public List<FollowUp> byNutritionist(UUID nutritionistId) {

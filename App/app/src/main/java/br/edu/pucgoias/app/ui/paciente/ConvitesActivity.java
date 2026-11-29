@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import br.edu.pucgoias.app.BaseActivity;
+import br.edu.pucgoias.app.R;
 import br.edu.pucgoias.app.data.Sessao;
 import br.edu.pucgoias.app.model.Perfil;
 import br.edu.pucgoias.app.databinding.ActivityConvitesBinding;
@@ -55,9 +56,10 @@ public class ConvitesActivity extends BaseActivity {
                     .setPositiveButton("Aceitar", (d, w) -> model.respond(id, true))
                     .setNegativeButton("Recusar", (d, w) -> model.respond(id, false))
                     .setNeutralButton("Voltar", null).show());
-        } else if (nutritionist && status.equals("ATIVO")) {
+        } else if (status.equals("ATIVO")) {
             registrarDialog(new MaterialAlertDialogBuilder(this).setTitle("Encerrar acompanhamento?")
-                    .setMessage("O acesso aos registros de " + name + " será encerrado. O histórico será preservado.")
+                    .setMessage(nutritionist ? "O acesso aos registros de " + name + " será encerrado. O histórico será preservado."
+                            : "O acompanhamento com " + name + " será encerrado e ele perderá o acesso aos seus registros. O histórico será preservado.")
                     .setPositiveButton("Encerrar", (d, w) -> model.deactivate(id)).setNegativeButton("Cancelar", null).show());
         }
     }
@@ -68,10 +70,12 @@ public class ConvitesActivity extends BaseActivity {
             String name = link.optString(nutritionist ? "patientName" : "nutritionistName"), status = link.optString("status");
             h.b.tvNome.setText(name + " · " + status);
             h.b.tvAvatar.setText(name.isEmpty() ? "" : name.substring(0, 1));
-            boolean actionable = nutritionist ? status.equals("ATIVO") : status.equals("PENDENTE");
+            boolean active = status.equals("ATIVO");
+            boolean actionable = active || (!nutritionist && status.equals("PENDENTE"));
             h.b.btnAdicionar.setVisibility(actionable ? View.VISIBLE : View.GONE);
             h.b.btnAdicionar.setEnabled(model.loaded && !model.pending && !model.loading);
-            h.b.btnAdicionar.setContentDescription(nutritionist ? "Encerrar acompanhamento de " + name : "Responder convite de " + name);
+            h.b.btnAdicionar.setIconResource(active ? R.drawable.ic_close : R.drawable.ic_add);
+            h.b.btnAdicionar.setContentDescription(active ? "Encerrar acompanhamento de " + name : "Responder convite de " + name);
             h.b.btnAdicionar.setOnClickListener(v -> select(link));
             h.itemView.setOnClickListener(v -> { if (model.loaded && !model.pending && !model.loading) select(link); });
         }

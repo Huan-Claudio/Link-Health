@@ -117,4 +117,57 @@ abstract class InvitationFlowContract {
         call("POST", "/api/v1/follow-ups/" + id + "/response", p.token(), Map.of("patientId", p.id()), 400);
         assertEquals(1, links(n).size()); assertEquals("PENDENTE", links(p).get(0).path("status").asText());
     }
+    @Test void activePatientCannotReceiveAnotherInvitationAndEitherSideCanFreeThePatient() throws Exception {
+        Account n = account("NUTRICIONISTA"), other = account("NUTRICIONISTA"), p = account("PACIENTE");
+        String id = invite(n, p);
+        call("POST", "/api/v1/follow-ups/" + id + "/response", p.token(), Map.of("patientId", p.id(), "accept", true), 200);
+        assertFalse(search(other, p.email()).get(0).path("availableForInvitation").asBoolean());
+        call("POST", "/api/v1/follow-ups", other.token(), Map.of("nutritionistId", other.id(), "patientId", p.id()), 400);
+        assertEquals(0, links(other).size());
+        call("POST", "/api/v1/follow-ups/" + id + "/deactivate", p.token(), Map.of("patientId", p.id()), 200);
+        assertEquals("INATIVO", links(n).get(0).path("status").asText());
+        call("GET", "/api/v1/patients/" + p.id() + "/records-summary", n.token(), null, 403);
+        call("GET", "/api/v1/patients/" + p.id() + "/records-summary", p.token(), null, 200);
+        assertTrue(search(other, p.email()).get(0).path("availableForInvitation").asBoolean());
+        String next = invite(other, p);
+        call("POST", "/api/v1/follow-ups/" + next + "/response", p.token(), Map.of("patientId", p.id(), "accept", true), 200);
+        call("POST", "/api/v1/follow-ups/" + next + "/deactivate", other.token(), Map.of("nutritionistId", other.id()), 200);
+        assertTrue(search(n, p.email()).get(0).path("availableForInvitation").asBoolean());
+        assertEquals(2, links(p).size());
+    }
+    @Test void acceptingOneInvitationClosesOtherPendingInvitationsWithoutDeletingHistory() throws Exception {
+        Account n = account("NUTRICIONISTA"), n2 = account("NUTRICIONISTA"), p = account("PACIENTE");
+        String first = invite(n, p), other = invite(n2, p);
+        call("POST", "/api/v1/follow-ups/" + first + "/response", p.token(), Map.of("patientId", p.id(), "accept", true), 200);
+        assertEquals("INATIVO", links(n2).get(0).path("status").asText());
+        call("POST", "/api/v1/follow-ups/" + other + "/response", p.token(), Map.of("patientId", p.id(), "accept", true), 400);
+        call("POST", "/api/v1/follow-ups/" + first + "/deactivate", p.token(), Map.of("patientId", p.id()), 200);
+        call("POST", "/api/v1/follow-ups/" + other + "/response", p.token(), Map.of("patientId", p.id(), "accept", true), 400);
+        assertNotEquals(other, invite(n2, p));
+        assertEquals(3, links(p).size());
+    }
+    @Test void strangersCannotEndAnotherPatientsFollowUpAndAmbiguousOwnerIsRejected() throws Exception {
+        Account n = account("NUTRICIONISTA"), n2 = account("NUTRICIONISTA"), p = account("PACIENTE"), other = account("PACIENTE");
+        String id = invite(n, p), path = "/api/v1/follow-ups/" + id + "/deactivate";
+        call("POST", path, p.token(), Map.of("patientId", p.id()), 400); // Pendente ainda nao e vinculo ativo.
+        call("POST", "/api/v1/follow-ups/" + id + "/response", p.token(), Map.of("patientId", p.id(), "accept", true), 200);
+        call("POST", path, other.token(), Map.of("patientId", p.id()), 403);
+        call("POST", path, other.token(), Map.of("patientId", other.id()), 400);
+        call("POST", path, n2.token(), Map.of("nutritionistId", n.id()), 403);
+        call("POST", path, n2.token(), Map.of("nutritionistId", n2.id()), 400);
+        call("POST", path, n.token(), Map.of("patientId", p.id()), 403);
+        call("POST", path, p.token(), Map.of("patientId", p.id(), "nutritionistId", n.id()), 400);
+        call("POST", path, p.token(), Map.of(), 400);
+        assertEquals("ATIVO", links(p).get(0).path("status").asText());
+    }
+    @Test void endingAFollowUpTwiceDoesNotAffectANewNutritionist() throws Exception {
+        Account n = account("NUTRICIONISTA"), n2 = account("NUTRICIONISTA"), p = account("PACIENTE");
+        String old = invite(n, p);
+        call("POST", "/api/v1/follow-ups/" + old + "/response", p.token(), Map.of("patientId", p.id(), "accept", true), 200);
+        call("POST", "/api/v1/follow-ups/" + old + "/deactivate", n.token(), Map.of("nutritionistId", n.id()), 200);
+        String next = invite(n2, p);
+        call("POST", "/api/v1/follow-ups/" + next + "/response", p.token(), Map.of("patientId", p.id(), "accept", true), 200);
+        call("POST", "/api/v1/follow-ups/" + old + "/deactivate", p.token(), Map.of("patientId", p.id()), 400);
+        assertEquals("ATIVO", links(n2).get(0).path("status").asText());
+    }
 }

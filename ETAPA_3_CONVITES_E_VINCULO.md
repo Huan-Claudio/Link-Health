@@ -16,6 +16,15 @@ mantêm os layouts e o estilo existentes.
 - Em **Convites**, o paciente vê o nome do nutricionista e responde pelo botão
   **+** ou pelo cartão. **Aceitar** muda o mesmo registro para `ATIVO`;
   **Recusar** mantém o histórico como `RECUSADO`.
+- Um paciente com vínculo `ATIVO` fica indisponível para novos convites de qualquer
+  nutricionista. A busca informa **Paciente já vinculado** e desabilita o envio;
+  o servidor também aplica a restrição. Ao aceitar um convite, os outros convites
+  pendentes desse paciente passam a `INATIVO`, mantendo o histórico.
+- Tanto o paciente quanto o nutricionista podem encerrar o vínculo ativo em
+  **Convites / Acompanhamentos e convites**. O botão existente no cartão mostra
+  **×**, no mesmo lugar, tamanho e estilo, e pede confirmação. O estado passa a
+  `INATIVO`, o antigo nutricionista perde acesso e o paciente fica disponível para
+  um novo convite. Registros e planos anteriores continuam preservados.
 - O servidor valida o perfil autenticado, a identidade informada e o destinatário
   real do convite. Um paciente não aceita o convite de outro e um nutricionista
   não aceita em nome do paciente.
@@ -36,6 +45,13 @@ A tabela `follow_ups` e o índice único parcial da migração V7 já atendem ao
 A unicidade continua sendo por par `(nutritionist_id, patient_id)` enquanto o
 estado for `PENDENTE` ou `ATIVO`. Convites recusados e acompanhamentos encerrados
 ficam no histórico e permitem um novo convite, conforme a regra existente.
+
+A exclusividade do paciente é garantida pelo serviço dentro de transação,
+bloqueando primeiro a linha do paciente e depois o convite. Isso serializa também
+convites de nutricionistas diferentes, inclusive entre instâncias da API. A
+disponibilidade é conferida novamente após obter o bloqueio. O encerramento
+valida o participante autenticado e aceita somente um identificador: paciente
+ou nutricionista.
 
 As alterações usam transações e leitura com bloqueio da linha no PostgreSQL.
 Se duas respostas disputarem o mesmo convite, a segunda consulta o estado
@@ -81,27 +97,37 @@ ficar ligados. O script usa um banco separado e preserva seus cadastros.
 9. Para conferir persistência no servidor, reinicie a API e reabra o app. O
    vínculo ativo deve permanecer. Se o aceite acontecer em outro aparelho,
    saia e volte à tela de busca/convites para atualizar os dados.
+10. Entre com um **segundo nutricionista** e pesquise o paciente que já está
+    vinculado. Deve aparecer **Paciente já vinculado**, com o **+** desabilitado.
+11. Entre como paciente, abra **Convites** e toque no **×** do vínculo ativo.
+    Confirme **Encerrar**. O histórico deve mostrar `INATIVO`.
+12. Volte ao segundo nutricionista e pesquise de novo: agora o convite pode ser
+    enviado. Confira também o encerramento pelo nutricionista em
+    **Acompanhamentos e convites**. **Cancelar** no diálogo mantém o vínculo ativo.
 
 As contas de demonstração já possuem vínculo ativo. Use contas novas para
 percorrer o envio e o aceite desde o início.
 
 ## Validação
 
-O servidor foi validado com 91 testes aprovados, incluindo 40 com PostgreSQL,
+O servidor foi validado com 101 testes aprovados, incluindo 46 com PostgreSQL,
 sem falhas ou testes ignorados. Os casos cobrem busca por CPF/e-mail, associação
 das contas e nomes, autorização, duplicidade, convites simultâneos, disputa entre
-aceite e recusa e rollback.
+aceite e recusa e rollback. O complemento cobre exclusividade entre nutricionistas,
+encerramento pelos dois participantes, acesso indevido, convites antigos e disputa
+entre convites/aceites de nutricionistas diferentes.
 
 No Android, passaram:
 
-- 5 testes de interface: fluxo completo com troca real de contas, CPF e e-mail,
+- 7 testes de interface: fluxo completo com troca real de contas, CPF e e-mail,
   bloqueio de envio repetido, lista atualizada ao voltar à busca, resposta já
   aceita em outro aparelho, recuperação da consulta com erro e o teste de aceite
-  que já existia no projeto.
+  que já existia no projeto, encerramento pelo paciente e pelo nutricionista,
+  cancelamento da confirmação e liberação para novo convite.
 - 2 execuções por fases: preparação do vínculo pela interface e conferência após
   encerrar o processo do app e reiniciar a API, mantendo a sessão do nutricionista.
 - 3 testes unitários. APK e APK de testes compilados; lint sem erros, com os
-  145 avisos ainda presentes no projeto.
+  144 avisos ainda presentes no projeto.
 - 2 testes finais de conexão no ambiente dos dois comandos: abertura pela entrada
   principal, login e leitura real do resumo na API atualizada.
 

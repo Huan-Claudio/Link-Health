@@ -14,6 +14,12 @@ interface FollowUpJpaSpringRepository extends JpaRepository<FollowUpEntity, UUID
     @Query("select f from FollowUpEntity f where f.id = :id")
     Optional<FollowUpEntity> findByIdForUpdate(@Param("id") UUID id);
 
+    @Query(value = "select patient_id from follow_ups where id = :id", nativeQuery = true)
+    Optional<UUID> findPatientId(@Param("id") UUID id);
+
+    @Query(value = "select user_id from patients where user_id = :id for update", nativeQuery = true)
+    Optional<UUID> lockPatient(@Param("id") UUID id);
+
     List<FollowUpEntity> findAllByNutritionistIdOrderByInvitedAtAsc(UUID nutritionistId);
 
     List<FollowUpEntity> findAllByPatientIdOrderByInvitedAtAsc(UUID patientId);

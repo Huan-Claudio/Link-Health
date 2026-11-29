@@ -61,6 +61,73 @@ public class InvitationFlowIntegrationTest {
         IntegrationTestSupport.http("POST", "/api/v1/follow-ups/" + id + "/response",
                 new JSONObject().put("patientId", p.getId()).put("accept", true), p);
     }
+    private void awaitLinkStatus(AccountSession account, String id, String expected) throws Exception {
+        long end = android.os.SystemClock.uptimeMillis() + 15_000;
+        while (android.os.SystemClock.uptimeMillis() < end) {
+            JSONArray values = links(account);
+            for (int i = 0; i < values.length(); i++) {
+                JSONObject link = values.getJSONObject(i);
+                if (id.equals(link.getString("id")) && expected.equals(link.getString("status"))) return;
+            }
+            android.os.SystemClock.sleep(100);
+        }
+        fail("O vinculo nao confirmou o estado " + expected);
+    }
+    private void confirmEnd() {
+        onView(allOf(withId(R.id.btnAdicionar), isDisplayed())).perform(click());
+        IntegrationTestSupport.awaitDialogText("Encerrar acompanhamento?");
+        onView(withText("Encerrar")).perform(click());
+    }
+    @Test public void pacienteEncerraVinculoELiberaConviteDeOutroNutricionista() throws Exception {
+        AccountSession patient = IntegrationTestSupport.patient(), n = IntegrationTestSupport.nutritionist(), n2 = IntegrationTestSupport.nutritionist();
+        String id = createInvitation(n, patient); acceptRemotely(id, patient);
+        IntegrationTestSupport.enter(n2);
+        try (ActivityScenario<BuscarPacienteActivity> screen = ActivityScenario.launch(BuscarPacienteActivity.class)) {
+            onView(withId(R.id.etBusca)).perform(replaceText(patient.getEmail()), closeSoftKeyboard());
+            IntegrationTestSupport.awaitText("Paciente já vinculado");
+            onView(withId(R.id.btnAdicionar)).check(matches(not(isEnabled())));
+        }
+        IntegrationTestSupport.enter(patient);
+        try (ActivityScenario<ConvitesActivity> screen = ActivityScenario.launch(ConvitesActivity.class)) {
+            IntegrationTestSupport.awaitText("ATIVO"); confirmEnd(); awaitLinkStatus(patient, id, "INATIVO");
+            IntegrationTestSupport.awaitText("INATIVO"); screen.recreate();
+            IntegrationTestSupport.awaitText("INATIVO");
+            onView(withId(R.id.btnAdicionar)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+        }
+        IntegrationTestSupport.enter(n);
+        try (ActivityScenario<br.edu.pucgoias.app.ui.nutricionista.HomeNutricionistaActivity> screen =
+                     ActivityScenario.launch(br.edu.pucgoias.app.ui.nutricionista.HomeNutricionistaActivity.class)) {
+            IntegrationTestSupport.awaitText("Nenhum paciente com acompanhamento ativo");
+        }
+        IntegrationTestSupport.enter(n2);
+        try (ActivityScenario<BuscarPacienteActivity> screen = ActivityScenario.launch(BuscarPacienteActivity.class)) {
+            onView(withId(R.id.etBusca)).perform(replaceText(patient.getEmail()), closeSoftKeyboard());
+            IntegrationTestSupport.awaitEnabled(R.id.btnAdicionar); onView(withId(R.id.btnAdicionar)).perform(click());
+            IntegrationTestSupport.awaitText("Convite pendente");
+        }
+        String next = links(n2).getJSONObject(0).getString("id");
+        IntegrationTestSupport.enter(patient);
+        try (ActivityScenario<ConvitesActivity> screen = ActivityScenario.launch(ConvitesActivity.class)) {
+            IntegrationTestSupport.awaitText("PENDENTE");
+            onView(allOf(withId(R.id.btnAdicionar), isDisplayed())).perform(click());
+            IntegrationTestSupport.awaitDialogText("Aceitar"); onView(withText("Aceitar")).perform(click());
+            awaitLinkStatus(patient, next, "ATIVO");
+            assertEquals(2, links(patient).length());
+        }
+    }
+    @Test public void nutricionistaTambemPodeEncerrarSemApagarOHistorico() throws Exception {
+        AccountSession patient = IntegrationTestSupport.patient(), n = IntegrationTestSupport.nutritionist();
+        String id = createInvitation(n, patient); acceptRemotely(id, patient); IntegrationTestSupport.enter(n);
+        try (ActivityScenario<ConvitesActivity> screen = ActivityScenario.launch(ConvitesActivity.class)) {
+            IntegrationTestSupport.awaitText("ATIVO");
+            onView(withId(R.id.btnAdicionar)).perform(click()); IntegrationTestSupport.awaitDialogText("Encerrar acompanhamento?");
+            onView(withText("Cancelar")).perform(click());
+            assertEquals("ATIVO", links(n).getJSONObject(0).getString("status"));
+            confirmEnd(); awaitLinkStatus(n, id, "INATIVO");
+            IntegrationTestSupport.awaitText("INATIVO"); screen.recreate(); IntegrationTestSupport.awaitText("INATIVO");
+            assertEquals(1, links(n).length());
+        }
+    }
     @Test public void fluxoCompletoBuscaPorCpfEmailConviteAceiteEListaDoNutricionista() throws Exception {
         AccountSession patient = IntegrationTestSupport.patient(), nutritionist = IntegrationTestSupport.nutritionist();
         String cpf = new JSONObject(IntegrationTestSupport.http("GET", "/api/v1/me", null, patient)).getString("document");
@@ -114,7 +181,7 @@ public class InvitationFlowIntegrationTest {
             acceptRemotely(id, patient); // A tela ainda apresenta o estado anterior.
             onView(withId(R.id.btnAdicionar)).perform(click()); IntegrationTestSupport.awaitDialogText("Aceitar");
             onView(withText("Aceitar")).perform(click()); IntegrationTestSupport.awaitText("ATIVO");
-            onView(withId(R.id.btnAdicionar)).check(matches(withEffectiveVisibility(Visibility.GONE)));
+            onView(withId(R.id.btnAdicionar)).check(matches(allOf(isDisplayed(), withContentDescription("Encerrar acompanhamento de " + nutritionist.getNome()))));
             assertEquals(1, links(patient).length());
         }
     }

@@ -50,6 +50,10 @@ public class FollowUpController {
 
     @PostMapping("/follow-ups/{id}/deactivate")
     public FollowUp deactivate(@PathVariable UUID id, @Valid @RequestBody DeactivateFollowUpRequest request) {
+        if (request.patientId() != null) {
+            access.owner(request.patientId(), br.edu.pucgoias.linkhealth.domain.AccountRole.PACIENTE);
+            return service.deactivateByPatient(id, request.patientId());
+        }
         access.owner(request.nutritionistId(), br.edu.pucgoias.linkhealth.domain.AccountRole.NUTRICIONISTA);
         return service.deactivate(id, request.nutritionistId());
     }

@@ -26,6 +26,9 @@ public class InMemoryFollowUpRepository implements FollowUpRepository {
         return findById(id);
     }
 
+    @Override public Optional<UUID> findPatientId(UUID id) { return findById(id).map(FollowUp::patientId); }
+    @Override public void lockPatient(UUID patientId) { /* Escritas serializadas pelo servico local. */ }
+
     @Override
     public List<FollowUp> findByNutritionistId(UUID nutritionistId) {
         return followUps.values().stream()

@@ -89,10 +89,56 @@ class PostgresInvitationFlowTest extends InvitationFlowContract {
     @Test void failedTransactionRollsBackAcceptanceAndKeepsTheInvitationUsable() throws Exception {
         Account n = account("NUTRICIONISTA"), p = account("PACIENTE");
         UUID id = UUID.fromString(invite(n, p)), patient = UUID.fromString(p.id());
+        UUID otherInvitation = UUID.fromString(invite(account("NUTRICIONISTA"), p));
         assertThrows(IllegalStateException.class, () -> transaction().executeWithoutResult(tx -> {
             service.respond(id, patient, true); throw new IllegalStateException("Falha simulada apos a resposta.");
         }));
         assertEquals(FollowUpStatus.PENDENTE, repository.findById(id).orElseThrow().status());
+        assertEquals(FollowUpStatus.PENDENTE, repository.findById(otherInvitation).orElseThrow().status());
         assertEquals(FollowUpStatus.ATIVO, service.respond(id, patient, true).status());
+        assertEquals(FollowUpStatus.INATIVO, repository.findById(otherInvitation).orElseThrow().status());
+    }
+    @Test void concurrentAcceptancesOfDifferentInvitationsKeepOnlyOneNutritionist() throws Exception {
+        Account p = account("PACIENTE");
+        UUID firstId = UUID.fromString(invite(account("NUTRICIONISTA"), p));
+        UUID secondId = UUID.fromString(invite(account("NUTRICIONISTA"), p));
+        UUID patient = UUID.fromString(p.id());
+        FollowUpService firstService = new FollowUpService(repository, accounts), secondService = new FollowUpService(repository, accounts);
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        CountDownLatch changed = new CountDownLatch(1), release = new CountDownLatch(1);
+        try {
+            Future<FollowUp> first = workers.submit(() -> transaction().execute(tx -> {
+                FollowUp result = firstService.respond(firstId, patient, true); hold(changed, release); return result;
+            }));
+            assertTrue(changed.await(7, TimeUnit.SECONDS));
+            Future<FollowUp> second = workers.submit(() -> {
+                try { return transaction().execute(tx -> secondService.respond(secondId, patient, true)); }
+                catch (InvalidRequestException rejected) { return null; }
+            });
+            awaitDatabaseLock(); release.countDown();
+            assertEquals(FollowUpStatus.ATIVO, first.get(7, TimeUnit.SECONDS).status()); assertNull(second.get(7, TimeUnit.SECONDS));
+            assertEquals(1, repository.findByPatientId(patient).stream().filter(f -> f.status() == FollowUpStatus.ATIVO).count());
+            assertEquals(FollowUpStatus.INATIVO, repository.findById(secondId).orElseThrow().status());
+        } finally { release.countDown(); workers.shutdownNow(); }
+    }
+    @Test void invitationRacingWithAcceptanceCannotArriveAfterThePatientBecomesLinked() throws Exception {
+        Account p = account("PACIENTE"), n2 = account("NUTRICIONISTA");
+        UUID id = UUID.fromString(invite(account("NUTRICIONISTA"), p)), patient = UUID.fromString(p.id());
+        FollowUpService firstService = new FollowUpService(repository, accounts), secondService = new FollowUpService(repository, accounts);
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        CountDownLatch changed = new CountDownLatch(1), release = new CountDownLatch(1);
+        try {
+            Future<FollowUp> first = workers.submit(() -> transaction().execute(tx -> {
+                FollowUp result = firstService.respond(id, patient, true); hold(changed, release); return result;
+            }));
+            assertTrue(changed.await(7, TimeUnit.SECONDS));
+            Future<FollowUp> second = workers.submit(() -> {
+                try { return transaction().execute(tx -> secondService.invite(UUID.fromString(n2.id()), patient, null, null)); }
+                catch (InvalidRequestException rejected) { return null; }
+            });
+            awaitDatabaseLock(); release.countDown();
+            assertEquals(FollowUpStatus.ATIVO, first.get(7, TimeUnit.SECONDS).status()); assertNull(second.get(7, TimeUnit.SECONDS));
+            assertEquals(1, repository.findByPatientId(patient).size());
+        } finally { release.countDown(); workers.shutdownNow(); }
     }
 }
