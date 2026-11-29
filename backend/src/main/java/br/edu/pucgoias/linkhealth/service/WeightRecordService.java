@@ -86,7 +86,7 @@ public class WeightRecordService {
     private void requireStandalone(UUID id) {
         if (assessments.referencesWeight(id))
             throw new InvalidRequestException(
-                    "Este peso pertence a uma avaliação com três fotos. Remova o registro completo"
+                    "Este peso pertence a uma avaliação com fotos. Remova o registro completo"
                         + " na evolução corporal.");
     }
 

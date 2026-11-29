@@ -13,6 +13,9 @@ Busca de pacientes, envio e aceite de convites e vínculo com o nutricionista:
 Edição do plano, marcações, anotações e histórico por data:
 [roteiro da etapa 4](ETAPA_4_PLANO_ALIMENTAR_E_HISTORICO.md).
 
+Fotos de evolução nas quatro vistas, recuperação por data e compatibilidade
+com registros anteriores: [roteiro da etapa 5](ETAPA_5_FOTOS_DE_EVOLUCAO.md).
+
 ## Como rodar os testes no seu computador
 
 No GitHub Desktop, receba as alterações pela branch combinada com a equipe: **Fetch origin** e depois **Pull origin**, quando aparecer.

@@ -9,6 +9,7 @@ import android.widget.*;
 import androidx.appcompat.app.AlertDialog;
 
 import br.edu.pucgoias.app.data.remote.RecordsApi;
+import br.edu.pucgoias.app.R;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -17,7 +18,7 @@ import org.json.*;
 
 import java.util.UUID;
 
-/** Álbum de três páginas autenticadas, com posição, peso e horário sempre identificados. */
+/** Álbum de páginas autenticadas, com posição, peso e horário sempre identificados. */
 public final class EvolutionBook {
     private EvolutionBook() {}
 
@@ -65,6 +66,18 @@ public final class EvolutionBook {
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
     }
 
+    static String positionName(Activity activity, JSONObject photo) {
+        String position = photo == null ? "" : photo.optString("position");
+        switch (position) {
+            case "FRONT": return activity.getString(R.string.foto_frente);
+            case "BACK": return activity.getString(R.string.foto_costas);
+            case "RIGHT_SIDE": return activity.getString(R.string.foto_lado_direito);
+            case "LEFT_SIDE": return activity.getString(R.string.foto_lado_esquerdo);
+            case "SIDE": return activity.getString(R.string.foto_lateral_anterior);
+            default: return "Vista não identificada";
+        }
+    }
+
     /** Botão contornado só com o ícone de seta, centralizado. */
     private static MaterialButton seta(Activity a, int icone, String descricao) {
         MaterialButton botao =
@@ -88,6 +101,12 @@ public final class EvolutionBook {
 
     public static AlertDialog show(
             Activity a, UUID patient, String token, JSONObject record, int initial) {
+        JSONArray photos = record.optJSONArray("photos");
+        int count = photos == null ? 0 : photos.length();
+        if (count == 0) {
+            return new MaterialAlertDialogBuilder(a).setTitle("Registro de evolução")
+                    .setMessage("Não há fotos disponíveis nesta avaliação.").setPositiveButton("Fechar", null).show();
+        }
         int pad = (int) (16 * a.getResources().getDisplayMetrics().density);
         LinearLayout body = new LinearLayout(a);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -101,16 +120,16 @@ public final class EvolutionBook {
                 pages,
                 new LinearLayout.LayoutParams(
                         -1, (int) (300 * a.getResources().getDisplayMetrics().density)));
-        JSONArray photos = record.optJSONArray("photos");
-        String[] names = {"Frente", "Lado direito", "Costas"};
-        ImageView[] images = new ImageView[3];
-        TextView[] messages = new TextView[3];
-        for (int i = 0; i < 3; i++) {
+        String[] names = new String[count];
+        ImageView[] images = new ImageView[count];
+        TextView[] messages = new TextView[count];
+        for (int i = 0; i < count; i++) {
+            names[i] = positionName(a, photos.optJSONObject(i));
             FrameLayout frame = new FrameLayout(a);
             pages.addView(frame);
             images[i] = new ImageView(a);
             images[i].setScaleType(ImageView.ScaleType.FIT_CENTER);
-            images[i].setContentDescription("Foto de " + names[i]);
+            images[i].setContentDescription(a.getString(R.string.foto_de, names[i]));
             frame.addView(images[i], new FrameLayout.LayoutParams(-1, -1));
             messages[i] = new TextView(a);
             messages[i].setGravity(17);
@@ -141,20 +160,20 @@ public final class EvolutionBook {
                         + " kg\n"
                         + RecordFormatting.time(record.optString("recordedAt")));
         body.addView(info);
-        int[] current = {Math.max(0, Math.min(2, initial))};
+        int[] current = {Math.max(0, Math.min(count - 1, initial))};
         pages.setDisplayedChild(current[0]);
         Runnable update =
                 () -> {
                     label.setText(names[current[0]]);
-                    number.setText((current[0] + 1) + " / 3");
+                    number.setText((current[0] + 1) + " / " + count);
                     previous.setEnabled(current[0] > 0);
-                    next.setEnabled(current[0] < 2);
+                    next.setEnabled(current[0] < count - 1);
                 };
         update.run();
         java.util.function.IntConsumer move =
                 direction -> {
                     int target = current[0] + direction;
-                    if (target < 0 || target > 2) return;
+                    if (target < 0 || target >= count) return;
                     TranslateAnimation in =
                             new TranslateAnimation(1, direction > 0 ? 1 : -1, 1, 0, 1, 0, 1, 0);
                     in.setDuration(180);
@@ -193,7 +212,7 @@ public final class EvolutionBook {
                                 return false;
                             }
                         });
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < count; i++) {
             images[i].setOnTouchListener((v, event) -> gesture.onTouchEvent(event));
             messages[i].setOnTouchListener((v, event) -> gesture.onTouchEvent(event));
         }
@@ -204,7 +223,7 @@ public final class EvolutionBook {
                         .setPositiveButton("Fechar", null)
                         .create();
         dialog.show();
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < count; i++) {
             final int index = i;
             JSONObject p = photos == null ? null : photos.optJSONObject(i);
             if (p == null) {

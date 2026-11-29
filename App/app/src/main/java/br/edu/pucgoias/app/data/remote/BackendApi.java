@@ -214,8 +214,9 @@ final class BackendApi {
                                                 + details
                                                 + "\r\n")
                                         .getBytes(StandardCharsets.UTF_8));
-                        String[] names = {"front", "side", "back"};
-                        for (int i = 0; i < 3; i++) {
+                        String[] names = {"front", "back", "rightSide", "leftSide"};
+                        if (images == null || images.length != names.length) throw new IOException("Four images required");
+                        for (int i = 0; i < names.length; i++) {
                             if (images[i] == null
                                     || images[i].length == 0
                                     || images[i].length > MAX_PHOTO_BYTES)

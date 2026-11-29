@@ -30,17 +30,17 @@ public class NovaEvolucaoActivity extends BaseActivity {
     private AssessmentDraftViewModel vm;
     private RecordsScreen screen;
     private UUID patient;
-    private final ImageView[] previews = new ImageView[3];
-    private final TextView[] labels = new TextView[3];
-    private final View[] celulas = new View[3];
-    private final byte[][] displayed = new byte[3][];
+    private final ImageView[] previews = new ImageView[4];
+    private final TextView[] labels = new TextView[4];
+    private final View[] celulas = new View[4];
+    private final byte[][] displayed = new byte[4][];
     private LinearLayout weightPanel;
     private MaterialButton save;
     private int slot;
     private String cameraName;
-    private final ActivityResultLauncher<String> gallery =
+    private final ActivityResultLauncher<String[]> gallery =
             registerForActivityResult(
-                    new ActivityResultContracts.GetContent(),
+                    new ActivityResultContracts.OpenDocument(),
                     uri -> {
                         if (uri != null && vm != null)
                             vm.prepare(getContentResolver(), uri, slot, null);
@@ -73,27 +73,19 @@ public class NovaEvolucaoActivity extends BaseActivity {
         screen = new RecordsScreen(this, "Novo registro de evolução");
         setContentView(screen.root);
         screen.refresh.setVisibility(View.GONE);
-        screen.rows.addView(screen.text("Três fotos, um registro", 22));
+        screen.rows.addView(screen.text("Quatro vistas, uma avaliação", 22));
         screen.rows.addView(
                 screen.text(
                         "Adicione uma foto de cada posição. Depois informe seu peso para salvar"
                             + " tudo junto.",
                         14));
-        // Grade 2x2: Frente | Costas / Lado direito | Lado esquerdo.
-        // Os índices (0 = frente, 1 = lado, 2 = costas) são os que o ViewModel envia ao servidor.
         ViewGradeFotosBinding grade =
                 ViewGradeFotosBinding.inflate(getLayoutInflater(), screen.rows, false);
         screen.rows.addView(grade.getRoot());
         configurarCelula(grade.fotoFrente, 0, R.string.foto_frente);
-        configurarCelula(grade.fotoLadoDireito, 1, R.string.foto_lado_direito);
-        configurarCelula(grade.fotoCostas, 2, R.string.foto_costas);
-        // 4ª foto: o servidor ainda guarda só três fotos por avaliação, então fica só visual.
-        grade.fotoLadoEsquerdo.tvRotulo.setText(R.string.foto_lado_esquerdo);
-        grade.fotoLadoEsquerdo.tvSemFoto.setText(R.string.em_breve_curto);
-        grade.fotoLadoEsquerdo.tvSemFoto.setVisibility(View.VISIBLE);
-        grade.fotoLadoEsquerdo.getRoot().setEnabled(false);
-        grade.fotoLadoEsquerdo.getRoot().setClickable(false);
-        grade.fotoLadoEsquerdo.getRoot().setAlpha(0.5f);
+        configurarCelula(grade.fotoCostas, 1, R.string.foto_costas);
+        configurarCelula(grade.fotoLadoDireito, 2, R.string.foto_lado_direito);
+        configurarCelula(grade.fotoLadoEsquerdo, 3, R.string.foto_lado_esquerdo);
         weightPanel = screen.column();
         screen.rows.addView(weightPanel);
         weightPanel.addView(screen.text("Seu peso nesta avaliação", 18));
@@ -128,9 +120,9 @@ public class NovaEvolucaoActivity extends BaseActivity {
                                 : vm.preparing
                                         ? "Preparando foto…"
                                         : vm.count() + " de 4 fotos adicionadas");
-        weightPanel.setVisibility(vm.count() == 3 ? View.VISIBLE : View.GONE);
+        weightPanel.setVisibility(vm.count() == vm.images.length ? View.VISIBLE : View.GONE);
         save.setEnabled(!vm.busy && !vm.preparing);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < vm.images.length; i++) {
             celulas[i].setEnabled(!vm.busy && !vm.preparing);
             if (displayed[i] != vm.images[i]) {
                 displayed[i] = vm.images[i];
@@ -147,7 +139,7 @@ public class NovaEvolucaoActivity extends BaseActivity {
     }
 
     /**
-     * Liga uma célula da grade a uma das três fotos enviadas ao servidor.
+     * Liga uma célula da grade à vista correspondente enviada ao servidor.
      * O id da célula não é trocado: a grade (ConstraintLayout) usa esses ids para posicionar
      * as linhas, e trocá-lo empilhava as células uma sobre a outra.
      */
@@ -167,15 +159,17 @@ public class NovaEvolucaoActivity extends BaseActivity {
         registrarDialog(
                 new MaterialAlertDialogBuilder(this)
                         .setTitle(
-                                new String[] {"Foto de frente", "Foto do lado direito", "Foto de costas"}
-                                        [index])
+                                getString(R.string.foto_de, getString(new int[] {
+                                    R.string.foto_frente, R.string.foto_costas,
+                                    R.string.foto_lado_direito, R.string.foto_lado_esquerdo
+                                }[index])))
                         .setItems(
                                 new String[] {"Tirar foto", "Escolher da galeria"},
                                 (d, n) -> {
                                     if (n == 0) capture();
                                     else
                                         try {
-                                            gallery.launch("image/*");
+                                            gallery.launch(new String[] {"image/*"});
                                         } catch (ActivityNotFoundException e) {
                                             vm.report("Galeria indisponível.");
                                         }

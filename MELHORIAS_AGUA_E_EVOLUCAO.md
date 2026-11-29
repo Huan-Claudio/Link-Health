@@ -12,22 +12,34 @@ Com meta de 3 L, 500 ml preenchem 17% da barra; ao atingir ou superar a meta, el
 
 `POST /api/v1/patients/{id}/water-intakes/daily-total` faz a correção de forma transacional, preservando os registros compatíveis e ajustando a diferença. `GET/PATCH .../care-settings` consulta/atualiza objetivo e meta do acompanhamento ativo do nutricionista autenticado.
 
-## Avaliação corporal: três fotos e peso juntos
+## Avaliação corporal: quatro vistas e peso juntos
+
+A etapa 5 conecta os quatro espaços da grade existente. O roteiro atualizado
+está em [ETAPA_5_FOTOS_DE_EVOLUCAO.md](ETAPA_5_FOTOS_DE_EVOLUCAO.md).
 
 1. O paciente abre **Evolução Corporal → Nova avaliação · fotos e peso**.
-2. Adiciona **Frente**, **Lado** e **Costas**, pela câmera ou galeria. Pode trocar cada foto antes de salvar.
-3. Depois das três fotos aparece o campo de peso.
-4. **Salvar evolução** envia as três imagens e o peso na mesma operação. O servidor registra uma única data/hora para os quatro dados.
-5. A avaliação aparece em um card com as três miniaturas, peso e data. **Ver 3 fotos** abre o álbum; é possível deslizar horizontalmente ou usar as setas para mudar de página. A posição, peso e data identificam o registro.
-6. **Remover avaliação** remove o conjunto completo. Não é permitido apagar uma foto isolada ou editar a pesagem pelo histórico deixando a avaliação inconsistente.
+2. Adiciona **Vista frontal**, **Vista posterior**, **Vista lateral direita** e
+   **Vista lateral esquerda**, pela câmera ou galeria. Pode trocar cada imagem antes de salvar.
+3. Depois das quatro fotos aparece o campo de peso.
+4. **Salvar evolução** envia as quatro imagens e o peso na mesma operação, com
+   o mesmo paciente e a mesma data/hora.
+5. O card conserva a grade, o peso e a data. **Ver fotos** abre o álbum; as setas,
+   o gesto horizontal e o toque na miniatura acessam as vistas correspondentes.
+6. **Remover avaliação** remove o conjunto completo, preservando os outros registros.
 
-A migração **V12** cria `evolution_assessments`, que associa as imagens e pesagens às tabelas existentes. O conteúdo das fotos continua criptografado no PostgreSQL pela infraestrutura anterior. As validações de imagem, limites e permissões continuam em vigor. São exigidas três partes de imagem válidas, com até 5 MB cada, e peso válido; o limite total multipart foi ajustado para 16 MB.
+A V12 introduziu as avaliações de três fotos. A **V16** adiciona as duas laterais
+explícitas sem apagar os registros antigos ou renomear sua lateral por suposição.
+O armazenamento criptografado existente continua sendo utilizado. Cada JPEG/PNG
+é validado e pode ter até 5 MB; o conjunto multipart pode ter até 21 MB.
 
-O salvamento usa uma transação PostgreSQL. Uma avaliação incompleta ou com imagem inválida não deixa uma pesagem ou fotos parciais. Cada envio tem UUID e assinatura do conteúdo: repetir o mesmo envio após uma falha de comunicação retorna o mesmo registro, sem duplicar a avaliação. A assinatura também impede reutilizar o identificador com outro conteúdo.
+O salvamento é transacional e utiliza identificador e assinatura de conteúdo
+para impedir duplicação ao repetir o envio após uma falha de comunicação.
+O rascunho sobrevive à recriação da Activity, mas não é uma fila persistente de
+envio sem conexão após encerrar o processo.
 
-O rascunho e a operação em andamento sobrevivem à recriação da Activity. Os rascunhos não constituem uma fila offline persistente após encerramento do processo; nesse caso consulte a lista antes de repetir um registro. A câmera utiliza cache privado e o temporário é removido após preparar a imagem.
-
-Os registros antigos não são apagados nem associados por suposição. **Ver registros anteriores** permite consultar fotos e pesos salvos antes do formato agrupado. Não é possível deduzir corretamente quais três fotos antigas pertenciam a cada peso.
+Avaliações antigas de três fotos continuam acessíveis, com a lateral identificada
+como **Vista lateral (registro anterior)**. Fotos e pesos anteriores ao agrupamento
+permanecem em **Ver registros anteriores**, sem associações por suposição.
 
 ## Refeições e recomendações
 
@@ -39,14 +51,16 @@ Os produtos continuam sendo cadastrados em **Ficha do paciente → Editar Produt
 
 - `EvolutionAssessment`, repositórios local/PostgreSQL, `EvolutionAssessmentService` e `EvolutionAssessmentController`: associação, validação, gravação conjunta, repetição segura e remoção da avaliação.
 - `AssessmentRequest`: validação dos dados recebidos junto às três imagens.
-- `AssessmentDraftViewModel`, `NovaEvolucaoActivity`: seleção das três posições, rascunho, peso e envio único no Android.
-- `EvolutionBook`: miniaturas e álbum autenticado com três páginas.
+- `AssessmentDraftViewModel`, `NovaEvolucaoActivity`: seleção das quatro vistas, rascunho, peso e envio único no Android.
+- `EvolutionBook`: miniaturas e álbum autenticado conforme as posições de cada registro, incluindo os anteriores de três fotos.
 - `CareSettingsController` e `CareSettingsDialog`: objetivo e meta editáveis pelo nutricionista vinculado.
 - `DailyWaterTotalRequest`, `WaterDialog`: correção explícita ou adição personalizada de água.
 
 Resultados e roteiro atualizados: `backend/TESTES_ESCOPO_FELIPE.txt`. A revisão não implementa envio/aceitação de convites nem autoria de planos alimentares.
 
-## Resultados desta revisão
+## Resultados da revisão inicial, anterior à etapa 5
+
+Os resultados atuais das quatro vistas estão no roteiro da etapa 5.
 
 - Backend completo: 62 aprovados, incluindo 24 testes PostgreSQL reais; nenhuma falha ou caso ignorado nessa execução.
 - Comando comum sem banco de testes configurado: 38 aprovados e 24 PostgreSQL ignorados por condição; build concluído.

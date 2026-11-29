@@ -20,7 +20,7 @@ public class LocalEvolutionAssessmentRepository implements EvolutionAssessmentRe
     public List<EvolutionAssessment> findByPatientId(UUID id) {
         return items.values().stream()
                 .filter(v -> v.patientId().equals(id))
-                .sorted(Comparator.comparing(EvolutionAssessment::recordedAt).reversed())
+                .sorted(Comparator.comparing(EvolutionAssessment::recordedAt).reversed().thenComparing(EvolutionAssessment::id))
                 .toList();
     }
 
@@ -37,9 +37,7 @@ public class LocalEvolutionAssessmentRepository implements EvolutionAssessmentRe
         return items.values().stream()
                 .anyMatch(
                         v ->
-                                v.frontPhotoId().equals(id)
-                                        || v.sidePhotoId().equals(id)
-                                        || v.backPhotoId().equals(id));
+                                v.photoIds().contains(id));
     }
 
     public boolean referencesWeight(UUID id) {

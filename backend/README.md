@@ -42,11 +42,13 @@ As rotas usam o identificador do paciente até que a autenticação e o vínculo
 
 O endpoint de água aceita opcionalmente `?date=yyyy-MM-dd`, com a data interpretada em UTC.
 
-Na etapa 4, o aplicativo cria primeiro o registro da foto e em seguida envia o
-arquivo. A API aceita apenas JPEG ou PNG reais, de até 5 MB, e guarda o arquivo
+As avaliações atuais enviam as quatro vistas e o peso juntos por
+`evolution-assessments`. Veja o [roteiro da etapa 5](../ETAPA_5_FOTOS_DE_EVOLUCAO.md).
+As rotas abaixo continuam disponíveis para registros avulsos anteriores.
+A API aceita JPEG/PNG reais, de até 5 MB, e mantém o conteúdo criptografado
 fora do repositório. O status muda de PENDING_UPLOAD para STORED após o envio.
 
-## Rotas da etapa 4
+## Rotas de fotos avulsas
 
 | Método | Rota | Função |
 | --- | --- | --- |

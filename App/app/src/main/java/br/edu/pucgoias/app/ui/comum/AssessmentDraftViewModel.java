@@ -15,10 +15,10 @@ import java.math.BigDecimal;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 
-/** Um único envio contém as três imagens e o peso. O identificador é mantido nas tentativas. */
+/** Um único envio contém as quatro vistas e o peso. O identificador é mantido nas tentativas. */
 public class AssessmentDraftViewModel extends ViewModel {
     public final MutableLiveData<Integer> changes = new MutableLiveData<>(0);
-    public final byte[][] images = new byte[3][];
+    public final byte[][] images = new byte[4][];
     public String weight = "", error = "";
     public boolean preparing, busy, done;
     private UUID requestId = UUID.randomUUID();
@@ -41,7 +41,7 @@ public class AssessmentDraftViewModel extends ViewModel {
     }
 
     public void prepare(ContentResolver resolver, Uri uri, int slot, File temporary) {
-        if (busy || preparing || slot < 0 || slot > 2) return;
+        if (busy || preparing || slot < 0 || slot >= images.length) return;
         preparing = true;
         error = "";
         notifyChange();
@@ -75,8 +75,8 @@ public class AssessmentDraftViewModel extends ViewModel {
 
     public void save(UUID patient, String token) {
         if (busy || preparing) return;
-        if (count() != 3) {
-            error = "Adicione as fotos de frente, de lado e de costas.";
+        if (count() != images.length) {
+            error = "Adicione as vistas frontal, posterior, lateral direita e lateral esquerda.";
             notifyChange();
             return;
         }

@@ -83,6 +83,7 @@ public class EvolutionPhotoRecordController {
                 .build()
                 .toString();
         return ResponseEntity.ok()
+                .cacheControl(org.springframework.http.CacheControl.noStore())
                 .contentType(MediaType.parseMediaType(content.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
                 .body(new InputStreamResource(content.inputStream()));
