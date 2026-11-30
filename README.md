@@ -16,6 +16,9 @@ Edição do plano, marcações, anotações e histórico por data:
 Fotos de evolução nas quatro vistas, recuperação por data e compatibilidade
 com registros anteriores: [roteiro da etapa 5](ETAPA_5_FOTOS_DE_EVOLUCAO.md).
 
+Lembretes de refeições para o paciente, avisos de aceite para o nutricionista e permissões do Android:
+[roteiro de notificações de refeições](ETAPA_5_NOTIFICACOES_DE_REFEICOES.md).
+
 ## Como rodar os testes no seu computador
 
 No GitHub Desktop, receba as alterações pela branch combinada com a equipe: **Fetch origin** e depois **Pull origin**, quando aparecer.

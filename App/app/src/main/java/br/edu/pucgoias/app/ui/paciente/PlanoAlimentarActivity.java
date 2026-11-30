@@ -78,6 +78,7 @@ public class PlanoAlimentarActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         if (vm != null) vm.reload();
+        if (Sessao.temSessaoRemota()) br.edu.pucgoias.app.reminders.MealReminders.get(this).refresh(true,null);
     }
 
     private void render() {

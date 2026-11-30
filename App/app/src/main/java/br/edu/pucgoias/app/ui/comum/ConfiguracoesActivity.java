@@ -33,6 +33,9 @@ public class ConfiguracoesActivity extends BaseActivity {
     private ActivityConfiguracoesBinding binding;
     private ProfileImageViewModel image;
     private String cameraName;
+    private boolean atualizandoNotificacoes;
+    private br.edu.pucgoias.app.reminders.MealReminders reminders;
+    private Runnable observarNotificacoes;
     private final ActivityResultLauncher<String[]> gallery = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), uri -> { if (uri != null) image.photo(uri, null); });
     private final ActivityResultLauncher<Uri> camera = registerForActivityResult(
@@ -69,7 +72,21 @@ public class ConfiguracoesActivity extends BaseActivity {
         configurarOpcao(binding.opcaoNotificacoes, R.drawable.ic_notifications, R.string.notificacoes,
                 v -> binding.opcaoNotificacoes.switchOpcao.toggle());
         binding.opcaoNotificacoes.switchOpcao.setVisibility(View.VISIBLE);
-        if (savedInstanceState == null) binding.opcaoNotificacoes.switchOpcao.setChecked(true);
+        binding.opcaoNotificacoes.switchOpcao.setSaveEnabled(false);
+        reminders=br.edu.pucgoias.app.reminders.MealReminders.get(this);
+        observarNotificacoes=()-> {
+            if(isFinishing()||isDestroyed())return;
+            atualizandoNotificacoes=true;
+            binding.opcaoNotificacoes.switchOpcao.setChecked(reminders.enabled());
+            atualizandoNotificacoes=false;
+        };
+        observarNotificacoes.run();
+        reminders.observe(observarNotificacoes);
+        binding.opcaoNotificacoes.switchOpcao.setOnCheckedChangeListener((button,enabled)->{
+            if(atualizandoNotificacoes)return;
+            reminders.choose(enabled);
+            if(enabled)solicitarLembretes(true);
+        });
 
         binding.btnEditarFoto.setOnClickListener(v -> escolherImagem());
         binding.btnSair.setOnClickListener(v -> sair());
@@ -79,6 +96,7 @@ public class ConfiguracoesActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         if (binding == null) return;
+        if(reminders!=null)reminders.refresh(true,null);
         // Atualiza nome/iniciais caso tenham sido alterados em "Editar Informações".
         String nome = Sessao.getNomeUsuario();
         boolean nutri = Sessao.getPerfil() == Perfil.NUTRICIONISTA;
@@ -160,5 +178,10 @@ public class ConfiguracoesActivity extends BaseActivity {
             }
             @Override public void error(String message) { }
         });
+    }
+
+    @Override protected void onDestroy() {
+        if(reminders!=null && observarNotificacoes!=null)reminders.removeObserver(observarNotificacoes);
+        super.onDestroy();
     }
 }

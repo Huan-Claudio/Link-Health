@@ -21,15 +21,21 @@ public class FollowUpService {
     private final FollowUpRepository repository;
     private final UserAccountService accounts;
     private final Clock clock;
+    private final InvitationAcceptanceService acceptances;
 
     public FollowUpService(FollowUpRepository repository, UserAccountService accounts) {
         this(repository, accounts, Clock.systemUTC());
     }
-    @Autowired
     public FollowUpService(FollowUpRepository repository, UserAccountService accounts, Clock clock) {
+        this(repository, accounts, clock, null);
+    }
+    @Autowired
+    public FollowUpService(FollowUpRepository repository, UserAccountService accounts, Clock clock,
+            InvitationAcceptanceService acceptances) {
         this.repository = repository;
         this.accounts = accounts;
         this.clock = clock;
+        this.acceptances = acceptances;
     }
 
     @Transactional
@@ -69,6 +75,7 @@ public class FollowUpService {
                 accept ? FollowUpStatus.ATIVO : FollowUpStatus.RECUSADO,
                 current.objective(), current.waterGoalMl(), current.invitedAt()));
         if (accept) {
+            if (acceptances != null) acceptances.accepted(saved);
             // Convites anteriores deixam de ser acionaveis; o historico continua salvo.
             for (FollowUp other : repository.findByPatientId(current.patientId())) {
                 if (!other.id().equals(current.id()) && other.status() == FollowUpStatus.PENDENTE)

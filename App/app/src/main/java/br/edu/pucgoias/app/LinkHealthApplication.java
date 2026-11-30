@@ -9,5 +9,6 @@ public class LinkHealthApplication extends Application {
         Sessao.inicializar(this);
         br.edu.pucgoias.app.data.SessionRevocations.initialize(this);
         br.edu.pucgoias.app.data.SessionRevocations.flush();
+        br.edu.pucgoias.app.reminders.MealReminders.get(this);
     }
 }
