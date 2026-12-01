@@ -15,6 +15,8 @@ import br.edu.pucgoias.app.model.Perfil;
 import br.edu.pucgoias.app.util.Formatador;
 import br.edu.pucgoias.app.util.Navegacao;
 import br.edu.pucgoias.app.util.PerfilToggle;
+import br.edu.pucgoias.app.util.MascaraTelefone;
+import br.edu.pucgoias.app.util.TelefoneBrasileiro;
 
 /** Figma: "Cadastro Paciente" e "Cadastro Nutricionista". */
 public class CadastroActivity extends BaseActivity {
@@ -39,6 +41,7 @@ public class CadastroActivity extends BaseActivity {
         configurarHeader(binding.header, R.string.criar_conta);
 
         Formatador.configurarCampoData(this, binding.etDataNascimento);
+        MascaraTelefone.aplicar(binding.etTelefone);
 
         // Nutricionista informa o CRN; paciente informa o CPF.
         toggle = new PerfilToggle(binding.togglePerfil, perfilDaIntent(), perfil -> {
@@ -104,7 +107,7 @@ public class CadastroActivity extends BaseActivity {
                 nome,
                 binding.etDataNascimento.getText().toString().trim(),
                 email,
-                binding.etTelefone.getText().toString().trim(),
+                TelefoneBrasileiro.paraSalvar(binding.etTelefone.getText().toString(), ""),
                 binding.etDocumento.getText().toString().trim(),
                 senha,
                 toggle.getPerfil()), new AccountApi.Callback() {

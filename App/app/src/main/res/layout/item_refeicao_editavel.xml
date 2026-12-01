@@ -37,7 +37,7 @@
             app:layout_constraintTop_toTopOf="parent"
             tools:text="Café da manhã" />
 
-        <!-- Horário (abre o relógio nativo) -->
+        <!-- Horário confirmado no seletor de horas e minutos. -->
         <TextView
             android:id="@+id/tvHorario"
             android:layout_width="wrap_content"

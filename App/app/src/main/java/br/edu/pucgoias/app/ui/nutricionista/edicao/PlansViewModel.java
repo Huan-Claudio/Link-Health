@@ -129,7 +129,7 @@ public class PlansViewModel extends ViewModel {
 
     /** Novo card local; só vai para o servidor ao tocar em "Salvar Alterações". */
     public int adicionarRefeicao(String nome) {
-        refeicoes.add(new RascunhoRefeicao(nome, "00:00"));
+        refeicoes.add(new RascunhoRefeicao(nome, ""));
         return refeicoes.size() - 1;
     }
 
@@ -175,7 +175,7 @@ public class PlansViewModel extends ViewModel {
         if (r.nome.trim().isEmpty() || r.nome.trim().length() > 50) {
             return "Escolha o tipo da refeição.";
         }
-        if (!r.horario.matches("([01][0-9]|2[0-3]):[0-5][0-9]")) return "Escolha o horário da refeição.";
+        if (r.horario == null || !r.horario.matches("([01][0-9]|2[0-3]):[0-5][0-9]")) return "Selecione o horário da refeição";
         boolean algumAlimento = false;
         for (AlimentoRascunho a : r.alimentos) {
             if (a.texto.trim().length() > 150) return "Cada alimento pode ter até 150 caracteres.";

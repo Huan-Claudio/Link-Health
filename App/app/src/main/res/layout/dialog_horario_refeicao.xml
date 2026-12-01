@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center"
+    android:paddingStart="24dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="24dp"
+    android:paddingBottom="8dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center">
+        <TextView
+            style="@style/LH.Text.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/horas_seletor" />
+        <NumberPicker
+            android:id="@+id/pickerHora"
+            android:layout_width="match_parent"
+            android:layout_height="180dp"
+            android:descendantFocusability="blocksDescendants"
+            android:importantForAutofill="noExcludeDescendants"
+            android:contentDescription="@string/horas_seletor" />
+    </LinearLayout>
+
+    <TextView
+        style="@style/LH.Text.Title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="20dp"
+        android:layout_marginEnd="8dp"
+        android:importantForAccessibility="no"
+        android:text="@string/separador_horario" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center">
+        <TextView
+            style="@style/LH.Text.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/minutos_seletor" />
+        <NumberPicker
+            android:id="@+id/pickerMinuto"
+            android:layout_width="match_parent"
+            android:layout_height="180dp"
+            android:descendantFocusability="blocksDescendants"
+            android:importantForAutofill="noExcludeDescendants"
+            android:contentDescription="@string/minutos_seletor" />
+    </LinearLayout>
+</LinearLayout>

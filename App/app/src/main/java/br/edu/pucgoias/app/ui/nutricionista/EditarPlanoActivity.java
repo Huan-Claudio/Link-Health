@@ -1,6 +1,5 @@
 package br.edu.pucgoias.app.ui.nutricionista;
 
-import android.app.TimePickerDialog;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.PopupMenu;
@@ -19,6 +18,7 @@ import br.edu.pucgoias.app.BaseActivity;
 import br.edu.pucgoias.app.R;
 import br.edu.pucgoias.app.data.Sessao;
 import br.edu.pucgoias.app.databinding.ActivityListaSimplesBinding;
+import br.edu.pucgoias.app.databinding.DialogHorarioRefeicaoBinding;
 import br.edu.pucgoias.app.model.Perfil;
 import br.edu.pucgoias.app.ui.adapter.BotaoAdicionarRefeicaoAdapter;
 import br.edu.pucgoias.app.ui.adapter.PlanoStatusAdapter;
@@ -30,7 +30,7 @@ import br.edu.pucgoias.app.util.PatientNavigation;
 /**
  * Figma: "Editar Plano Alimentar do paciente".
  * Lista (RecyclerView + ConcatAdapter): aviso de carregamento/erro, um card por refeição
- * (tipo no menu suspenso, horário no relógio nativo, alimentos com lixeira, "+ Adicionar Alimento"
+ * (tipo no menu suspenso, horário em duas colunas de rolagem, alimentos com lixeira, "+ Adicionar Alimento"
  * e "Salvar Alterações") e o botão "+ Adicionar Refeição".
  * O plano é publicado para o paciente automaticamente depois de cada salvamento (ver PlansViewModel).
  */
@@ -146,7 +146,7 @@ public class EditarPlanoActivity extends BaseActivity implements RefeicaoEditave
         popupTipo.show();
     }
 
-    /** Relógio nativo do Android (24h) para escolher o horário da refeição. */
+    /** O valor só entra no rascunho após confirmar as duas colunas, inclusive em 00:00. */
     @Override
     public void escolherHorario(RascunhoRefeicao refeicao) {
         int hora = 0;
@@ -156,15 +156,24 @@ public class EditarPlanoActivity extends BaseActivity implements RefeicaoEditave
             hora = Integer.parseInt(partes[0].trim());
             minuto = Integer.parseInt(partes[1].trim());
         } catch (RuntimeException ignorada) {
-            // horário inválido: começa em 00:00
+            // Sem seleção anterior: o diálogo começa em 00:00, mas cancelar não preenche o card.
         }
-        TimePickerDialog relogio = new TimePickerDialog(this, (view, h, m) -> {
-            refeicao.horario = String.format(Locale.ROOT, "%02d:%02d", h, m);
-            int posicao = model.refeicoes.indexOf(refeicao);
-            if (posicao >= 0) adapter.notifyItemChanged(posicao);
-        }, hora, minuto, true);
-        registrarDialog(relogio);
-        relogio.show();
+        DialogHorarioRefeicaoBinding dialog = DialogHorarioRefeicaoBinding.inflate(getLayoutInflater());
+        dialog.pickerHora.setMinValue(0); dialog.pickerHora.setMaxValue(23);
+        dialog.pickerMinuto.setMinValue(0); dialog.pickerMinuto.setMaxValue(59);
+        android.widget.NumberPicker.Formatter doisDigitos = value -> String.format(Locale.ROOT, "%02d", value);
+        dialog.pickerHora.setFormatter(doisDigitos); dialog.pickerMinuto.setFormatter(doisDigitos);
+        dialog.pickerHora.setWrapSelectorWheel(true); dialog.pickerMinuto.setWrapSelectorWheel(true);
+        dialog.pickerHora.setValue(hora); dialog.pickerMinuto.setValue(minuto);
+        registrarDialog(new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.horario_refeicao)
+                .setView(dialog.getRoot())
+                .setNegativeButton(R.string.cancelar, null)
+                .setPositiveButton(R.string.confirmar_horario, (view, which) -> {
+                    refeicao.horario = String.format(Locale.ROOT, "%02d:%02d", dialog.pickerHora.getValue(), dialog.pickerMinuto.getValue());
+                    int posicao = model.refeicoes.indexOf(refeicao);
+                    if (posicao >= 0) adapter.notifyItemChanged(posicao);
+                }).show());
     }
 
     @Override

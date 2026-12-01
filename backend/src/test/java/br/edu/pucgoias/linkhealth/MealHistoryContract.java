@@ -51,6 +51,17 @@ abstract class MealHistoryContract {
         n=account("NUTRICIONISTA");p=account("PACIENTE");p2=account("PACIENTE");outsider=account("NUTRICIONISTA");
         link=link(n,p);link2=link(n,p2);base="/api/v1/patients/"+p.id();base2="/api/v1/patients/"+p2.id();
     }
+    @Test void requiresTimeAndAcceptsExplicitMidnightWithoutChangingOtherPatients() throws Exception {
+        JsonNode draft=draft(link);
+        String savePath=path(draft)+"/save-meal";
+        Map<String,Object> body=new HashMap<>(Map.of("name","Ceia","items",List.of(Map.of("description","Leite"))));
+        call("POST",savePath,n,body,400);
+        body.put("time",null);call("POST",savePath,n,body,400);
+        assertTrue(planned(p).isEmpty());
+        save(draft,null,"Ceia","00:00:00","Leite");
+        assertEquals("00:00:00",planned(p).get(0).path("time").asText());
+        assertTrue(planned(p2).isEmpty());
+    }
     @Test void publishesOneOrTwoMealsAndEveryRemovalIncludingLastMeal() throws Exception {
         JsonNode plan=save(draft(link),null,"Café","08:00:00","Pão");
         assertEquals(1,planned(p).size());assertTrue(plan.path("published").asBoolean());

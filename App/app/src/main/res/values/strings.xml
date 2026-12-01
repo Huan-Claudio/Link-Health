@@ -150,6 +150,12 @@
     <string name="remover">Remover</string>
     <string name="remover_refeicao">Remover refeição</string>
     <string name="horario_refeicao">Horário da refeição</string>
+    <string name="selecionar_horario">Horário</string>
+    <string name="confirmar_horario">Confirmar</string>
+    <string name="separador_horario" translatable="false">:</string>
+    <string name="horas_seletor">Horas</string>
+    <string name="minutos_seletor">Minutos</string>
+    <string name="documento_nao_alteravel">Não pode ser alterado</string>
     <string name="refeicao_salva">Refeição salva</string>
     <string name="lista_compras_salva">Lista de compras salva</string>
     <string name="paciente_nao_encontrado">Paciente não encontrado.</string>

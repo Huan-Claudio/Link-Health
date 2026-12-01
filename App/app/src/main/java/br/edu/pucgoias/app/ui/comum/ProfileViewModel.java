@@ -6,6 +6,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 import br.edu.pucgoias.app.data.remote.ClinicalApi;
 import br.edu.pucgoias.app.data.Sessao;
+import br.edu.pucgoias.app.util.TelefoneBrasileiro;
 import org.json.*;
 
 public class ProfileViewModel extends ViewModel {
@@ -13,6 +14,7 @@ public class ProfileViewModel extends ViewModel {
     public String name = "", email = "", phone = "", birth = "", document = "", currentPassword = "", newPassword = "", error;
     public boolean loaded, busy, done, reauthenticate;
     private String originalEmail;
+    private String originalPhone = "";
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ClinicalApi api = new ClinicalApi();
     private boolean cleared;
@@ -27,7 +29,7 @@ public class ProfileViewModel extends ViewModel {
         reauthenticate = !email.trim().equalsIgnoreCase(originalEmail) || !newPassword.isEmpty();
         changed();
         api.request("PATCH", "/api/v1/me", ClinicalApi.body("fullName", name.trim(), "email", email.trim(),
-                "phone", phone.trim(), "birthDate", date.isEmpty() ? JSONObject.NULL : date,
+                "phone", TelefoneBrasileiro.paraSalvar(phone, originalPhone), "birthDate", date.isEmpty() ? JSONObject.NULL : date,
                 "currentPassword", currentPassword.isEmpty() ? JSONObject.NULL : currentPassword,
                 "newPassword", newPassword.isEmpty() ? JSONObject.NULL : newPassword), callback(true));
     }
@@ -41,7 +43,8 @@ public class ProfileViewModel extends ViewModel {
                     Sessao.atualizarPerfil(value);
                     name = value.optString("fullName"); email = value.optString("email"); originalEmail = email;
                     document = RecordFormatting.value(value, "document");
-                    phone = RecordFormatting.value(value, "phone");
+                    originalPhone = RecordFormatting.value(value, "phone");
+                    phone = TelefoneBrasileiro.formatar(originalPhone);
                     String date = RecordFormatting.value(value, "birthDate");
                     birth = date.isEmpty() ? "" : java.time.LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu"));
                     loaded = true;

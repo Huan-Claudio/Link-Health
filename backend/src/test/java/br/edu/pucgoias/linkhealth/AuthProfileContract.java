@@ -74,6 +74,15 @@ abstract class AuthProfileContract {
             body.putAll(change); call("POST", "/api/v1/auth/register", null, body, 400);
         }
     }
+    @Test void profileRetainsExistingPhoneRepresentationsWithoutAddingDigits() throws Exception {
+        for(String role:List.of("PACIENTE","NUTRICIONISTA")) {
+            Account a=create(role);
+            for(String phone:List.of("6233334444","(62) 99999-9999","+55 62 99999-9999","33334444")) {
+                call("PATCH","/api/v1/me",a.token(),Map.of("fullName","Nome atualizado","email",a.email(),"phone",phone),200);
+                assertEquals(phone,call("GET","/api/v1/me",a.token(),null,200).path("phone").asText());
+            }
+        }
+    }
     @Test void cpfCrnAndRoleCannotBeChangedByEitherProfile() throws Exception {
         for (String role : List.of("PACIENTE", "NUTRICIONISTA")) {
             Account a = create(role);

@@ -11,6 +11,7 @@ import br.edu.pucgoias.app.databinding.ActivityEditarInformacoesBinding;
 import br.edu.pucgoias.app.ui.auth.LoginActivity;
 import br.edu.pucgoias.app.util.Formatador;
 import br.edu.pucgoias.app.util.TextoAlterado;
+import br.edu.pucgoias.app.util.MascaraTelefone;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
@@ -29,7 +30,10 @@ public class EditarInformacoesActivity extends BaseActivity {
         binding.tvLabelDocumentoPerfil.setText(Sessao.getPerfil() == br.edu.pucgoias.app.model.Perfil.NUTRICIONISTA
                 ? R.string.label_crn : R.string.label_cpf);
         binding.etDocumentoPerfil.setEnabled(false);
+        binding.etDocumentoPerfil.setContentDescription(getString(Sessao.getPerfil() == br.edu.pucgoias.app.model.Perfil.NUTRICIONISTA
+                ? R.string.label_crn : R.string.label_cpf) + ", " + getString(R.string.documento_nao_alteravel));
         Formatador.configurarCampoData(this, binding.etDataNascimento);
+        MascaraTelefone.aplicar(binding.etTelefone);
         model = new ViewModelProvider(this).get(ProfileViewModel.class);
         binding.etNome.addTextChangedListener(new TextoAlterado(v -> model.name = v));
         binding.etEmail.addTextChangedListener(new TextoAlterado(v -> model.email = v));

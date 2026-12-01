@@ -92,7 +92,8 @@ public class RefeicaoEditavelAdapter extends RecyclerView.Adapter<RefeicaoEditav
         RascunhoRefeicao r = refeicoes.get(position);
         holder.atual = r;
         holder.binding.tvTipoRefeicao.setText(r.nome);
-        holder.binding.tvHorario.setText(r.horario);
+        if (r.horario == null || r.horario.isEmpty()) holder.binding.tvHorario.setText(R.string.selecionar_horario);
+        else holder.binding.tvHorario.setText(r.horario);
         holder.alimentosAdapter.setCampos(r.alimentos);
         aplicarEstado(holder, r);
     }

@@ -10,7 +10,7 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
-import android.widget.TimePicker;
+import android.widget.NumberPicker;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
@@ -106,11 +106,18 @@ public class MealPlanHistoryIntegrationTest {
     }
     private void time(int hour,int minute) {
         onView(withId(R.id.tvHorario)).perform(click());
-        onView(isAssignableFrom(TimePicker.class)).perform(new ViewAction() {
-            public Matcher<View> getConstraints() { return isAssignableFrom(TimePicker.class); }
+        onView(withId(R.id.pickerHora)).perform(new ViewAction() {
+            public Matcher<View> getConstraints() { return isAssignableFrom(NumberPicker.class); }
             public String getDescription() { return "Selecionar o horário da refeição"; }
             public void perform(UiController ui,View view) {
-                ((TimePicker)view).setHour(hour);((TimePicker)view).setMinute(minute);ui.loopMainThreadUntilIdle();
+                ((NumberPicker)view).setValue(hour);ui.loopMainThreadUntilIdle();
+            }
+        });
+        onView(withId(R.id.pickerMinuto)).perform(new ViewAction() {
+            public Matcher<View> getConstraints() { return isAssignableFrom(NumberPicker.class); }
+            public String getDescription() { return "Selecionar os minutos da refeição"; }
+            public void perform(UiController ui,View view) {
+                ((NumberPicker)view).setValue(minute);ui.loopMainThreadUntilIdle();
             }
         });
         onView(withId(android.R.id.button1)).perform(click());
