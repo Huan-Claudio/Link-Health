@@ -23,6 +23,7 @@ public final class RecordsApi {
             PLAN = "planned-meals",
             HISTORY = "records-history";
     public static final String ASSESSMENTS = "evolution-assessments";
+    public static final String MEAL_COMPLETIONS = "meal-completions", DAILY_NOTES = "daily-notes";
 
     public void assessment(
             UUID patient,

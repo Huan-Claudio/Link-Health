@@ -12,6 +12,7 @@ import br.edu.pucgoias.linkhealth.domain.PhotoUploadStatus;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.awt.image.BufferedImage;
@@ -97,7 +98,19 @@ public class EvolutionPhotoRecordService {
     }
 
     @Transactional
-    public synchronized EvolutionPhotoRecord upload(
+    public EvolutionPhotoRecord upload(
+            UUID patientId, UUID photoId, MultipartFile file) {
+        // O PostgreSQL serializa pelo paciente. Segurar um monitor enquanto espera
+        // o banco bloquearia uma avaliação que já tem o paciente e precisa salvar fotos.
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            return uploadRecord(patientId, photoId, file);
+        }
+        synchronized (this) {
+            return uploadRecord(patientId, photoId, file);
+        }
+    }
+
+    private EvolutionPhotoRecord uploadRecord(
             UUID patientId, UUID photoId, MultipartFile file) {
         access.ensureCanWriteRecords(patientId);
         accounts.requirePatient(patientId);
@@ -159,7 +172,17 @@ public class EvolutionPhotoRecordService {
     }
 
     @Transactional
-    public synchronized void delete(UUID patientId, UUID photoId) {
+    public void delete(UUID patientId, UUID photoId) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            deleteRecord(patientId, photoId);
+            return;
+        }
+        synchronized (this) {
+            deleteRecord(patientId, photoId);
+        }
+    }
+
+    private void deleteRecord(UUID patientId, UUID photoId) {
         access.ensureCanWriteRecords(patientId);
         accounts.requirePatient(patientId);
         lock.lock(patientId);

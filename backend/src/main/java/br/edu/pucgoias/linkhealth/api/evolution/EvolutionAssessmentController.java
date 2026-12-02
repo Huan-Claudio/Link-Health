@@ -29,10 +29,12 @@ public class EvolutionAssessmentController {
             @PathVariable UUID patientId,
             @Valid @RequestPart("details") AssessmentRequest details,
             @RequestPart("front") MultipartFile front,
-            @RequestPart("side") MultipartFile side,
-            @RequestPart("back") MultipartFile back) {
+            @RequestPart(value = "side", required = false) MultipartFile side,
+            @RequestPart("back") MultipartFile back,
+            @RequestPart(value = "rightSide", required = false) MultipartFile rightSide,
+            @RequestPart(value = "leftSide", required = false) MultipartFile leftSide) {
         return ResponseEntity.status(201)
-                .body(service.create(patientId, details, front, side, back));
+                .body(service.create(patientId, details, front, side, back, rightSide, leftSide));
     }
 
     @DeleteMapping("/{id}")

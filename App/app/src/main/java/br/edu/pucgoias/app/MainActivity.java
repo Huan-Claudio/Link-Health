@@ -8,8 +8,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import br.edu.pucgoias.app.ui.auth.LoginActivity;
 
 /**
- * Ponto de entrada do app. Apenas redireciona para a tela de Login.
- * (Quando houver login persistido, aqui é o lugar para decidir qual Home abrir.)
+ * Ponto de entrada. A tela de login valida a sessao cifrada restaurada pela Application
+ * e abre automaticamente a home correspondente quando o token continua valido.
  */
 public class MainActivity extends AppCompatActivity {
 

@@ -83,7 +83,7 @@ class RecommendedProductsMobileTest {
         return accounts.register("Pessoa teste", null, id + "@example.org", null, id.substring(0, 20), "senha1234", role);
     }
     private String login(UserAccount account) throws Exception {
-        String body = "{\"email\":\"" + account.email() + "\",\"password\":\"senha1234\"}";
+        String body = "{\"email\":\"" + account.email() + "\",\"password\":\"senha1234\",\"role\":\"" + account.role() + "\"}";
         String result = mvc.perform(post("/api/v1/auth/mobile-session").contentType(MediaType.APPLICATION_JSON)
                 .content(body)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(result, "$.accessToken");

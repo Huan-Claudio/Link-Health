@@ -1,5 +1,11 @@
 # Testar o Link Health em dois comandos
 
+Este roteiro mantém o modo simples por ADB para emulador/USB. Para usar o celular
+sem cabo depois da instalação, veja [TESTAR_NO_CELULAR.md](TESTAR_NO_CELULAR.md):
+` .\testar.cmd api -Rede`, ` .\testar.cmd app -Rede -Celular` e liberação da porta da API
+somente na rede local. Os dois modos reutilizam o mesmo banco de testes e preservam
+os dados. Executar `api` sem `-Rede` volta a restringir a API ao computador.
+
 Depois de receber as alteracoes pelo **Fetch origin / Pull origin** no GitHub Desktop, abra o PowerShell **na raiz do clone**: a pasta `Link-Health` onde ficam `App`, `backend`, `scripts` e `testar.cmd`.
 
 ## Qual pasta usar no PowerShell
@@ -55,11 +61,22 @@ As instalacoes/licencas iniciais das ferramentas continuam necessarias. Os dois 
 
 **`api`** gera chaves aleatorias locais, inicia PostgreSQL apenas em `127.0.0.1`, compila e inicia a API com o perfil `postgres`. As tabelas sao criadas pelo Flyway. Prepara duas contas sinteticas, acompanhamento ativo, objetivo, meta de agua de 3 litros, tres refeicoes de plano publicado, um item de compras e um produto de demonstracao.
 
-Esses dados sao preparacao do ambiente de testes: o script usa as rotas administrativas existentes para criar o vinculo e o plano. Isso **nao implementa as telas de convite ou de autoria de planos** de outros integrantes. As operacoes do paciente e do nutricionista sao testadas no aplicativo contra PostgreSQL real.
+Esses dados sao preparacao do ambiente de testes: o script usa as rotas administrativas existentes para criar o vinculo e o plano. A preparacao nao testa por si so as telas de convite ou de autoria de planos. As operacoes do aplicativo utilizam PostgreSQL real.
 
 **`app`** localiza Java/SDK, seleciona o dispositivo, aguarda o Android iniciar, configura `adb reverse`, compila o APK debug, instala e abre o aplicativo. A conexao usa `127.0.0.1:8080` dentro do Android, encaminhado para a API de testes. Assim nao depende do IP do Wi-Fi e nao precisa liberar porta de entrada no firewall.
 
 A primeira compilacao e a primeira abertura do emulador podem levar minutos. Os proximos builds reutilizam o cache. O comando `api` reutiliza a API se o backend nao mudou; depois de atualizar o codigo, execute os dois comandos novamente.
+
+Quando precisa abrir o emulador, o comando faz uma inicializacao completa do
+Android, sem carregar ou salvar o estado de Quick Boot. Isso evita restaurar uma
+transicao grafica travada que pode deixar o Link Health com tela preta. Os apps,
+cadastros, sessoes e arquivos do emulador continuam preservados.
+
+Se o emulador ja estava aberto com tela preta, feche sua janela e execute
+`.\testar.cmd app` novamente. No Android Studio, a alternativa e Device Manager
+→ menu do aparelho → **Cold Boot Now**. Nao use **Wipe Data** para esse problema.
+
+Referencia: [snapshots e Cold Boot do Android Emulator](https://developer.android.com/studio/run/emulator-snapshots).
 
 ## Contas prontas para entrar no app
 
@@ -73,8 +90,8 @@ Estas sao contas publicas de demonstracao de um banco local isolado. Nao sao cre
 Como paciente, confira:
 
 1. **Agua:** +500 ml deve preencher aproximadamente 17% da meta de 3 L. Personalizado permite somar outra quantidade ou corrigir o total de hoje.
-2. **Compras:** marque/desmarque o item, edite, adicione e remova. Reabra para conferir persistencia.
-3. **Refeicoes:** marque/desmarque as refeicoes planejadas e registre/edite/remova uma refeicao avulsa.
+2. **Compras:** marque/desmarque o item e reabra para conferir persistencia. A edicao da lista fica na ficha pelo nutricionista.
+3. **Refeicoes:** marque/desmarque os cards do plano e use Adicionar anotacao. Confira a anotacao no registro diario.
 4. **Evolucao:** adicione Frente, Lado e Costas, informe o peso e salve. Confira um unico card, o album de tres fotos e a data/hora; remova a avaliacao inteira.
 5. **Historico:** confira os registros e os totais. Feche/reabra o app e entre novamente.
 
@@ -89,7 +106,7 @@ Se apagar os exemplos durante os testes, eles nao reaparecem automaticamente a c
 .\testar.cmd parar
 ```
 
-`parar` encerra somente a API e a instancia PostgreSQL deste ambiente; mantem os dados, o emulador e o banco normal. Para voltar, execute `api` e `app`. Reiniciar a API invalida sessoes antigas: entre novamente.
+`parar` encerra somente a API e a instancia PostgreSQL deste ambiente; mantem os dados, o emulador e o banco normal. Para voltar, execute `api` e `app`. A partir da etapa 2, sessoes validas sao persistidas no PostgreSQL e podem ser restauradas pelo app depois do reinicio. Saida explicita, expiracao ou troca de e-mail/senha exigem novo login.
 
 Se houver mais de um dispositivo conectado, o script pede para especificar qual usar, por exemplo:
 
@@ -97,14 +114,14 @@ Se houver mais de um dispositivo conectado, o script pede para especificar qual 
 .\testar.cmd app -Serial emulator-5554
 ```
 
-Um celular precisa permanecer conectado por USB. Depois de reiniciar/reconectar o Android, execute `app` novamente para restaurar o encaminhamento. Aparelho fisico depende de autorizacao e drivers locais.
+Neste modo ADB, um celular precisa permanecer conectado por USB. Depois de reiniciar/reconectar o Android, execute `app` novamente para restaurar o encaminhamento. No modo `-Rede`, o cabo pode ser removido depois da instalacao. Aparelho fisico depende de autorizacao e drivers locais para instalar por USB.
 
 ## Dados locais e seguranca
 
 - Banco, chaves, logs e compilacoes ficam em `%LOCALAPPDATA%\LinkHealth\Testes\<identificador-do-clone>`, fora do repositorio e do OneDrive.
 - Nao le nem modifica `backend/.env`, nao acessa o banco de desenvolvimento e nao altera seu servico PostgreSQL.
 - Gera uma senha aleatoria para a instancia de testes e preserva a chave de criptografia das fotos entre reinicios.
-- API e PostgreSQL escutam apenas no computador local. O app recebe token de login; a chave administrativa fica fora do APK.
+- No modo padrao, API e PostgreSQL escutam apenas no computador local. Com `api -Rede`, somente a API passa a escutar na rede; o PostgreSQL continua em 127.0.0.1. O app recebe token de login; a chave administrativa fica fora do APK.
 - O script completa `App/local.properties` com o SDK desta maquina, preservando as outras propriedades. Esse arquivo ja e ignorado pelo Git.
 - Os dois arquivos Gradle aceitam a propriedade opcional `linkHealthBuildDir` para isolar os builds. Sem essa propriedade, a execucao normal continua usando os caminhos existentes.
 - Nao apaga banco nem dados automaticamente. Nao encerra processos por nome: confere a identidade do processo desta instancia antes de parar.

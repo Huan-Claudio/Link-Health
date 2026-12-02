@@ -12,6 +12,8 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.*;
 
 @Service
@@ -22,6 +24,7 @@ public class EvolutionAssessmentService {
     private final PatientAccessService access;
     private final UserAccountService accounts;
     private final PatientRecordLock lock;
+    private final Clock clock;
 
     public EvolutionAssessmentService(
             EvolutionAssessmentRepository repository,
@@ -29,13 +32,14 @@ public class EvolutionAssessmentService {
             WeightRecordService weights,
             PatientAccessService access,
             UserAccountService accounts,
-            PatientRecordLock lock) {
+            PatientRecordLock lock, Clock clock) {
         this.repository = repository;
         this.photos = photos;
         this.weights = weights;
         this.access = access;
         this.accounts = accounts;
         this.lock = lock;
+        this.clock = clock;
     }
 
     public List<Response> list(UUID patient) {
@@ -50,13 +54,22 @@ public class EvolutionAssessmentService {
             AssessmentRequest request,
             MultipartFile front,
             MultipartFile side,
-            MultipartFile back) {
+            MultipartFile back,
+            MultipartFile rightSide,
+            MultipartFile leftSide) {
         access.ensureCanWriteRecords(patient);
         accounts.requirePatient(patient);
         lock.lock(patient);
-        var files = List.of(front, side, back);
+        boolean legacy = side != null;
+        if (legacy && (rightSide != null || leftSide != null)) {
+            throw new InvalidRequestException("Envie as quatro vistas separadas, sem misturar a lateral do formato anterior.");
+        }
+        if (!legacy && (rightSide == null || leftSide == null)) {
+            throw new InvalidRequestException("Adicione as vistas frontal, posterior, lateral direita e lateral esquerda.");
+        }
+        var files = legacy ? Arrays.asList(front, side, back) : Arrays.asList(front, rightSide, back, leftSide);
         files.forEach(photos::validateUpload);
-        String digest = digest(request, files);
+        String digest = digest(request, files, legacy);
         var previous = repository.findById(request.requestId());
         if (previous.isPresent()) {
             var value = previous.get();
@@ -67,7 +80,7 @@ public class EvolutionAssessmentService {
         }
         List<UUID> created = new ArrayList<>();
         UUID weight = null;
-        Instant at = request.recordedAt() == null ? Instant.now() : request.recordedAt();
+        Instant at = request.recordedAt() == null ? clock.instant() : request.recordedAt();
         try {
             weight = weights.create(patient, request.weightKg(), at, null).id();
             for (MultipartFile file : files) {
@@ -89,10 +102,12 @@ public class EvolutionAssessmentService {
                                     patient,
                                     weight,
                                     created.get(0),
-                                    created.get(1),
+                                    legacy ? created.get(1) : null,
                                     created.get(2),
                                     at,
-                                    digest));
+                                    digest,
+                                    legacy ? null : created.get(1),
+                                    legacy ? null : created.get(3)));
             return response(value);
         } catch (RuntimeException failure) {
             // PostgreSQL reverte a transação; a limpeza também atende o perfil local.
@@ -124,7 +139,7 @@ public class EvolutionAssessmentService {
                                         new ResourceNotFoundException(
                                                 "Registro de evolução não encontrado."));
         repository.delete(value);
-        for (UUID photo : List.of(value.frontPhotoId(), value.sidePhotoId(), value.backPhotoId()))
+        for (UUID photo : value.photoIds())
             photos.delete(patient, photo);
         weights.delete(patient, value.weightRecordId());
     }
@@ -142,15 +157,18 @@ public class EvolutionAssessmentService {
                 v.weightRecordId(),
                 weight,
                 v.recordedAt(),
-                List.of(
-                        new Photo("FRONT", v.frontPhotoId()),
-                        new Photo("SIDE", v.sidePhotoId()),
-                        new Photo("BACK", v.backPhotoId())));
+                v.recordedAt().atZone(RecordDates.zone(RecordDates.DEFAULT_ZONE)).toLocalDate(),
+                v.sidePhotoId() != null
+                        ? List.of(new Photo("FRONT", v.frontPhotoId()), new Photo("SIDE", v.sidePhotoId()),
+                                new Photo("BACK", v.backPhotoId()))
+                        : List.of(new Photo("FRONT", v.frontPhotoId()), new Photo("BACK", v.backPhotoId()),
+                                new Photo("RIGHT_SIDE", v.rightSidePhotoId()), new Photo("LEFT_SIDE", v.leftSidePhotoId())));
     }
 
-    private String digest(AssessmentRequest r, List<MultipartFile> files) {
+    private String digest(AssessmentRequest r, List<MultipartFile> files, boolean legacy) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
+            if (!legacy) md.update("FOUR_POSITIONS|".getBytes(StandardCharsets.UTF_8));
             md.update(
                     (r.weightKg().stripTrailingZeros().toPlainString() + "|" + r.recordedAt())
                             .getBytes(StandardCharsets.UTF_8));
@@ -171,6 +189,7 @@ public class EvolutionAssessmentService {
             UUID weightRecordId,
             BigDecimal weightKg,
             Instant recordedAt,
+            LocalDate date,
             List<Photo> photos) {}
 
     public record Photo(String position, UUID photoId) {}

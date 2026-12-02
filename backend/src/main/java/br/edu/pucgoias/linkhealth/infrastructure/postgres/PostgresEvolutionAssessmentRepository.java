@@ -28,7 +28,9 @@ public class PostgresEvolutionAssessmentRepository implements EvolutionAssessmen
                             r.getObject("side_photo_id", UUID.class),
                             r.getObject("back_photo_id", UUID.class),
                             r.getTimestamp("recorded_at").toInstant(),
-                            r.getString("request_digest"));
+                            r.getString("request_digest"),
+                            r.getObject("right_side_photo_id", UUID.class),
+                            r.getObject("left_side_photo_id", UUID.class));
 
     public Optional<EvolutionAssessment> findById(UUID id) {
         return jdbc.query("SELECT * FROM evolution_assessments WHERE id=?", mapper, id).stream()
@@ -46,8 +48,8 @@ public class PostgresEvolutionAssessmentRepository implements EvolutionAssessmen
     public EvolutionAssessment save(EvolutionAssessment v) {
         jdbc.update(
                 "INSERT INTO"
-                    + " evolution_assessments(id,patient_id,weight_record_id,front_photo_id,side_photo_id,back_photo_id,recorded_at,request_digest)"
-                    + " VALUES(?,?,?,?,?,?,?,?)",
+                    + " evolution_assessments(id,patient_id,weight_record_id,front_photo_id,side_photo_id,back_photo_id,recorded_at,request_digest,right_side_photo_id,left_side_photo_id)"
+                    + " VALUES(?,?,?,?,?,?,?,?,?,?)",
                 v.id(),
                 v.patientId(),
                 v.weightRecordId(),
@@ -55,7 +57,9 @@ public class PostgresEvolutionAssessmentRepository implements EvolutionAssessmen
                 v.sidePhotoId(),
                 v.backPhotoId(),
                 Timestamp.from(v.recordedAt()),
-                v.requestDigest());
+                v.requestDigest(),
+                v.rightSidePhotoId(),
+                v.leftSidePhotoId());
         return v;
     }
 
@@ -67,8 +71,10 @@ public class PostgresEvolutionAssessmentRepository implements EvolutionAssessmen
         return Boolean.TRUE.equals(
                 jdbc.queryForObject(
                         "SELECT EXISTS(SELECT 1 FROM evolution_assessments WHERE front_photo_id=?"
-                            + " OR side_photo_id=? OR back_photo_id=?)",
+                            + " OR side_photo_id=? OR back_photo_id=? OR right_side_photo_id=? OR left_side_photo_id=?)",
                         Boolean.class,
+                        id,
+                        id,
                         id,
                         id,
                         id));

@@ -187,11 +187,11 @@ public class EscopoPacienteIntegrationTest {
                         new ViewModelProvider(a)
                                 .get(AssessmentDraftViewModel.class)
                                 .prepare(a.getContentResolver(), Uri.fromFile(file), slot, null));
-        IntegrationTestSupport.awaitText((slot + 1) + " de 3 fotos adicionadas");
+        IntegrationTestSupport.awaitText((slot + 1) + " de 4 fotos adicionadas");
     }
 
     @Test
-    public void tresFotosEPesoSaoSalvosJuntosEAlbumTemTresPaginas() throws Exception {
+    public void quatroVistasEPesoSaoSalvosJuntosEAlbumTemQuatroPaginas() throws Exception {
         AccountSession a = patient();
         File file = picture();
         try (ActivityScenario<NovaEvolucaoActivity> s =
@@ -199,8 +199,9 @@ public class EscopoPacienteIntegrationTest {
             addPhoto(s, file, 0);
             addPhoto(s, file, 1);
             s.recreate();
-            IntegrationTestSupport.awaitText("2 de 3 fotos adicionadas");
+            IntegrationTestSupport.awaitText("2 de 4 fotos adicionadas");
             addPhoto(s, file, 2);
+            addPhoto(s, file, 3);
             onView(withId(R.id.assessmentWeight))
                     .perform(scrollTo(), replaceText("72.5"), closeSoftKeyboard());
             onView(withId(R.id.assessmentSave)).perform(scrollTo(), click());
@@ -208,18 +209,20 @@ public class EscopoPacienteIntegrationTest {
         } finally {
             file.delete();
         }
-        assertEquals(3, list(a, RecordsApi.PHOTOS).length());
+        assertEquals(4, list(a, RecordsApi.PHOTOS).length());
         assertEquals(1, list(a, RecordsApi.WEIGHT).length());
         try (ActivityScenario<EvolucaoCorporalActivity> s =
                 ActivityScenario.launch(EvolucaoCorporalActivity.class)) {
             IntegrationTestSupport.awaitText("72.5 kg");
             onView(withId(R.id.btnVerFotos)).perform(scrollTo(), click());
             IntegrationTestSupport.awaitDialogText("Registro de evolução");
-            onView(withText("Frente")).check(matches(isDisplayed()));
+            onView(withText("Vista frontal")).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).check(matches(isDisplayed()));
             onView(withContentDescription("Próxima foto")).perform(click());
-            onView(withText("Lado direito")).check(matches(isDisplayed()));
+            onView(withText("Vista posterior")).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).check(matches(isDisplayed()));
             onView(withContentDescription("Próxima foto")).perform(click());
-            onView(withText("Costas")).check(matches(isDisplayed()));
+            onView(withText("Vista lateral direita")).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).check(matches(isDisplayed()));
+            onView(withContentDescription("Próxima foto")).perform(click());
+            onView(withText("Vista lateral esquerda")).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).check(matches(isDisplayed()));
             onView(withId(android.R.id.button1)).perform(click());
             onView(withText("Remover avaliação")).perform(scrollTo(), click());
             onView(withId(android.R.id.button1)).perform(click());
@@ -238,7 +241,7 @@ public class EscopoPacienteIntegrationTest {
             addPhoto(s, file, 0);
             addPhoto(s, file, 1);
             s.recreate();
-            IntegrationTestSupport.awaitText("2 de 3 fotos adicionadas");
+            IntegrationTestSupport.awaitText("2 de 4 fotos adicionadas");
             onView(withId(R.id.assessmentSave))
                     .check(matches(withEffectiveVisibility(Visibility.GONE)));
             count(a, RecordsApi.ASSESSMENTS, 0);
@@ -271,7 +274,7 @@ public class EscopoPacienteIntegrationTest {
                             a.getId(),
                             a.getAccessToken(),
                             details,
-                            new byte[][] {jpeg, jpeg, jpeg},
+                            new byte[][] {jpeg, jpeg, jpeg, jpeg},
                             new RecordsApi.Callback<JSONObject>() {
                                 public void onSuccess(JSONObject v) {
                                     done.countDown();
@@ -286,7 +289,7 @@ public class EscopoPacienteIntegrationTest {
             assertNull(error.get());
         }
         count(a, RecordsApi.ASSESSMENTS, 1);
-        count(a, RecordsApi.PHOTOS, 3);
+        count(a, RecordsApi.PHOTOS, 4);
         count(a, RecordsApi.WEIGHT, 1);
     }
 }

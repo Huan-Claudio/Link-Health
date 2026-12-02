@@ -35,10 +35,9 @@ class MealPlanServiceTest {
 
         followUps.respond(invitation.id(), patientId, true);
         MealPlan draft = service.createDraft(invitation.id());
-        assertThrows(InvalidRequestException.class, () -> service.activate(draft.id()));
-
         UUID firstMealId = service.addMeal(draft.id(), "Café da manhã", LocalTime.of(8, 0))
                 .meals().get(0).id();
+        assertThrows(InvalidRequestException.class, () -> service.activate(draft.id()));
         service.addItem(draft.id(), firstMealId, "Pão integral");
         addMealWithItem(draft.id(), "Almoço", 12);
         addMealWithItem(draft.id(), "Jantar", 19);

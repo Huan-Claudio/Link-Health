@@ -4,12 +4,17 @@ import android.app.Dialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Build;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.text.InputType;
 import android.view.View;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.SystemBarStyle;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
@@ -46,6 +51,53 @@ public abstract class BaseActivity extends AppCompatActivity {
     /** Diálogo aberto no momento; é fechado em onDestroy para não vazar a janela ao girar a tela. */
     @Nullable private Dialog dialogAberto;
 
+    @Nullable private Runnable acaoAguardandoRede;
+    private final android.os.Handler atualizacaoAvisos=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable consultarAceites=new Runnable() {
+        @Override public void run() {
+            if(!Sessao.temSessaoRemota() || Sessao.getPerfil()!=br.edu.pucgoias.app.model.Perfil.NUTRICIONISTA)return;
+            br.edu.pucgoias.app.reminders.MealReminders reminders=br.edu.pucgoias.app.reminders.MealReminders.get(BaseActivity.this);
+            if(reminders.enabled())reminders.refresh(true,null);
+            atualizacaoAvisos.postDelayed(this,30000);
+        }
+    };
+    private final ActivityResultLauncher<String> permissaoNotificacoes = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), granted -> {
+                br.edu.pucgoias.app.reminders.MealReminders.get(this).reconcile();
+                if (granted) {
+                    br.edu.pucgoias.app.reminders.MealReminders.get(this).refresh(true,null);
+                    solicitarLembretes(true);
+                } else toast("Permita as notificações do Link Health nas configurações do Android para receber os avisos.");
+            });
+    private final ActivityResultLauncher<Intent> configuracaoLembretes = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                br.edu.pucgoias.app.reminders.MealReminders.get(this).reconcile();
+                br.edu.pucgoias.app.reminders.MealReminders.get(this).refresh(true,null);
+            });
+    private final ActivityResultLauncher<String> permissaoRede = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), concedida -> {
+                Runnable acao = acaoAguardandoRede;
+                acaoAguardandoRede = null;
+                if (concedida && acao != null) acao.run();
+                else if (!concedida) toast("Permita Dispositivos próximos nas permissões do app para acessar o servidor na rede local.");
+            });
+
+    /** Só o debug local pede permissão; as telas e a autenticação continuam iguais. */
+    protected void comAcessoRedeLocal(Runnable acao) {
+        String host = Uri.parse(BuildConfig.BACKEND_BASE_URL).getHost();
+        boolean loopback = "127.0.0.1".equals(host) || "localhost".equals(host) || "::1".equals(host);
+        String permission = "android.permission.ACCESS_LOCAL_NETWORK";
+        if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= 37 && !loopback
+                && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            if (acaoAguardandoRede == null) {
+                acaoAguardandoRede = acao;
+                permissaoRede.launch(permission);
+            }
+            return;
+        }
+        acao.run();
+    }
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         EdgeToEdge.enable(this,
@@ -53,8 +105,7 @@ public abstract class BaseActivity extends AppCompatActivity {
                 SystemBarStyle.dark(Color.TRANSPARENT));
         super.onCreate(savedInstanceState);
 
-        // Se o Android encerrou o processo com o app em segundo plano, a sessão em memória foi perdida.
-        // Em vez de abrir a tela sem usuário (e arriscar um crash), volta para o login.
+        // A Application restaura a sessao cifrada; sem token valido localmente, retorna ao login.
         if (exigeSessao() && !Sessao.isLogado()) {
             sessaoExpirada = true;
             toast(R.string.sessao_expirada);
@@ -73,6 +124,69 @@ public abstract class BaseActivity extends AppCompatActivity {
     /** As telas chamam isto logo após super.onCreate(): se true, não devem montar a interface. */
     protected boolean sessaoExpirada() {
         return sessaoExpirada;
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (!Sessao.temSessaoRemota()) return;
+        br.edu.pucgoias.app.reminders.MealReminders reminders =
+                br.edu.pucgoias.app.reminders.MealReminders.get(this);
+        reminders.reconcile();
+        reminders.refresh(false,null);
+        solicitarLembretes(false);
+        atualizacaoAvisos.removeCallbacks(consultarAceites);
+        if(Sessao.getPerfil()==br.edu.pucgoias.app.model.Perfil.NUTRICIONISTA)atualizacaoAvisos.postDelayed(consultarAceites,30000);
+    }
+
+    @Override protected void onPause() {
+        atualizacaoAvisos.removeCallbacks(consultarAceites);
+        super.onPause();
+    }
+
+    /** Permissoes do sistema, sem modificar a preferencia escolhida na conta. */
+    protected void solicitarLembretes(boolean manual) {
+        if (!Sessao.temSessaoRemota()) return;
+        boolean paciente=Sessao.getPerfil()==br.edu.pucgoias.app.model.Perfil.PACIENTE;
+        br.edu.pucgoias.app.reminders.MealReminders reminders =
+                br.edu.pucgoias.app.reminders.MealReminders.get(this);
+        if (!reminders.enabled()) return;
+        if (Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                !=PackageManager.PERMISSION_GRANTED) {
+            if (manual && reminders.asked("notifications") && !shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) {
+                registrarDialog(new MaterialAlertDialogBuilder(this).setTitle(paciente?"Permitir notificações de refeições":"Permitir avisos de aceite")
+                        .setMessage("Ative as notificações do Link Health nas configurações do Android.")
+                        .setNegativeButton("Depois",null).setPositiveButton("Abrir configurações",(d,w)->
+                                abrirConfiguracaoLembretes(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()))).show());
+            } else if (manual || !reminders.asked("notifications")) {
+                reminders.asked("notifications",true);
+                permissaoNotificacoes.launch(android.Manifest.permission.POST_NOTIFICATIONS);
+            }
+            return;
+        }
+        if (!reminders.notificationsPermitted()) {
+            if (manual) registrarDialog(new MaterialAlertDialogBuilder(this).setTitle("Notificações bloqueadas no Android")
+                    .setMessage("Permita as notificações e o canal "+(paciente?"Lembretes de refeições":"Aceites de convites")+" nas configurações do aplicativo.")
+                    .setNegativeButton("Depois",null).setPositiveButton("Abrir configurações",(d,w)->
+                            abrirConfiguracaoLembretes(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()))).show());
+            return;
+        }
+        if (paciente && Build.VERSION.SDK_INT>=31 && !reminders.exactPermitted() && (manual || !reminders.asked("exact"))) {
+            reminders.asked("exact",true);
+            registrarDialog(new MaterialAlertDialogBuilder(this).setTitle("Lembretes no horário das refeições")
+                    .setMessage("Permita Alarmes e lembretes no Android para receber os avisos nos horários do plano. Sem essa permissão, o sistema pode atrasá-los.")
+                    .setNegativeButton("Depois",null).setPositiveButton("Abrir configurações",(d,w)->
+                            abrirConfiguracaoLembretes(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                    Uri.parse("package:"+getPackageName())))).show());
+        }
+    }
+
+    private void abrirConfiguracaoLembretes(Intent intent) {
+        try { configuracaoLembretes.launch(intent); }
+        catch (android.content.ActivityNotFoundException unavailable) {
+            toast("Abra as configurações do Android e consulte as permissões do Link Health.");
+        }
     }
 
     @Override

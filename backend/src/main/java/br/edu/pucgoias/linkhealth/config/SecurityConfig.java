@@ -104,6 +104,8 @@ public class SecurityConfig {
                                                 "/api/v1/patients/*/water-intakes/**",
                                                 "/api/v1/patients/*/meal-records",
                                                 "/api/v1/patients/*/meal-records/**",
+                                                "/api/v1/patients/*/meal-completions",
+                                                "/api/v1/patients/*/daily-notes",
                                                 "/api/v1/patients/*/weight-records",
                                                 "/api/v1/patients/*/weight-records/**",
                                                 "/api/v1/patients/*/evolution-photos",
@@ -115,7 +117,7 @@ public class SecurityConfig {
                                                 "/api/v1/patients/*/evolution-assessments",
                                                 "/api/v1/patients/*/evolution-assessments/**")
                                         .hasAnyAuthority("ROLE_API_CLIENT", "ROLE_MOBILE")
-                                        .requestMatchers("/api/v1/patients/search", "/api/v1/me/follow-ups", "/api/v1/me", "/api/v1/auth/logout",
+                                        .requestMatchers("/api/v1/patients/search", "/api/v1/me/follow-ups", "/api/v1/me", "/api/v1/me/**", "/api/v1/auth/logout",
                                                 "/api/v1/follow-ups", "/api/v1/follow-ups/**",
                                                 "/api/v1/nutritionists/*/follow-ups", "/api/v1/patients/*/follow-ups",
                                                 "/api/v1/meal-plans/**")

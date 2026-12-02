@@ -27,7 +27,8 @@ class PostgresRecommendedProductsMobileTest extends RecommendedProductsMobileTes
 
     @Test
     void migrationInstallsThePatientForeignKey() {
-        Integer count = jdbc.queryForObject("SELECT count(*) FROM pg_constraint WHERE conname = ? AND contype = 'f'",
+        Integer count = jdbc.queryForObject("SELECT count(*) FROM pg_constraint WHERE conname = ? AND contype = 'f' "
+                        + "AND conrelid = 'recommended_products'::regclass",
                 Integer.class, "fk_recommended_products_patient");
         assertEquals(1, count);
     }

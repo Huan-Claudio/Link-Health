@@ -159,6 +159,12 @@
     <string name="remover">Remover</string>
     <string name="remover_refeicao">Remover refeição</string>
     <string name="horario_refeicao">Horário da refeição</string>
+    <string name="selecionar_horario">Horário</string>
+    <string name="confirmar_horario">Confirmar</string>
+    <string name="separador_horario" translatable="false">:</string>
+    <string name="horas_seletor">Horas</string>
+    <string name="minutos_seletor">Minutos</string>
+    <string name="documento_nao_alteravel">Não pode ser alterado</string>
     <string name="refeicao_salva">Refeição salva</string>
     <string name="lista_compras_salva">Lista de compras salva</string>
     <string name="paciente_nao_encontrado">Paciente não encontrado.</string>
@@ -182,12 +188,13 @@
     <string name="peso_avaliacao">Peso: %1$s kg</string>
     <string name="sem_foto">Sem foto</string>
     <string name="adicionar_foto">Adicionar foto</string>
-    <string name="em_breve_curto">Em breve</string>
-    <string name="foto_frente">Frente</string>
-    <string name="foto_lado_direito">Lado direito</string>
-    <string name="foto_lado_esquerdo">Lado esquerdo</string>
-    <string name="foto_costas">Costas</string>
-    <string name="foto_de">Foto de %1$s</string>
+    <string name="foto_frente">Vista frontal</string>
+    <string name="foto_lado_direito">Vista lateral direita</string>
+    <string name="foto_lado_esquerdo">Vista lateral esquerda</string>
+    <string name="foto_costas">Vista posterior</string>
+    <string name="foto_de">Foto — %1$s</string>
+    <string name="foto_lateral_anterior">Vista lateral (registro anterior)</string>
+    <string name="foto_nao_registrada">Não registrada nesta avaliação</string>
     <!-- Registro diário -->
     <string name="meu_registro_diario">Meu registro diário</string>
     <string name="registros_carregando">Carregando registros…</string>

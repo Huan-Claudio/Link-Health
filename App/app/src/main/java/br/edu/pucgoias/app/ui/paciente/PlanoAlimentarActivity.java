@@ -4,12 +4,12 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.ViewModelProvider;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import java.time.Instant;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -19,6 +19,7 @@ import br.edu.pucgoias.app.R;
 import br.edu.pucgoias.app.data.Sessao;
 import br.edu.pucgoias.app.data.remote.RecordsApi;
 import br.edu.pucgoias.app.databinding.ActivityListaSimplesBinding;
+import br.edu.pucgoias.app.databinding.DialogInputBinding;
 import br.edu.pucgoias.app.model.Perfil;
 import br.edu.pucgoias.app.ui.adapter.PlanoStatusAdapter;
 import br.edu.pucgoias.app.ui.adapter.RefeicaoPacienteAdapter;
@@ -43,8 +44,6 @@ public class PlanoAlimentarActivity extends BaseActivity {
     private PlanoStatusAdapter status;
     private RefeicaoPacienteAdapter adapter;
     private boolean own;
-    /** Registros de hoje que ainda faltam apagar para desmarcar uma refeição (apagados um por vez). */
-    private final ArrayDeque<String> remocoesPendentes = new ArrayDeque<>();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -72,13 +71,14 @@ public class PlanoAlimentarActivity extends BaseActivity {
         binding.btnRodape.setOnClickListener(v -> abrirAnotacao());
 
         vm.changes.observe(this, ignorado -> render());
-        vm.configure(patient, Sessao.getAccessToken(), false, RecordsApi.PLAN, RecordsApi.MEALS);
+        vm.configure(patient, Sessao.getAccessToken(), false, RecordsApi.PLAN, RecordsApi.MEALS, RecordsApi.DAILY_NOTES);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         if (vm != null) vm.reload();
+        if (Sessao.temSessaoRemota()) br.edu.pucgoias.app.reminders.MealReminders.get(this).refresh(true,null);
     }
 
     private void render() {
@@ -98,10 +98,10 @@ public class PlanoAlimentarActivity extends BaseActivity {
             if (horario.length() >= 5) horario = horario.substring(0, 5);
             String nome = meal.optString("name");
             itens.add(new RefeicaoPacienteAdapter.Item(id, horario + " - " + nome,
-                    alimentos.toString(), !registrosDeHoje(id, nome).isEmpty()));
+                    alimentos.toString(), realizadaHoje(meal)));
         }
-        adapter.atualizar(itens, own && vm.ready());
-        binding.btnRodape.setEnabled(vm.ready());
+        adapter.atualizar(itens, own && podeGravar());
+        binding.btnRodape.setEnabled(podeGravar());
 
         if (vm.loading > 0 && itens.isEmpty()) {
             status.mostrar(getString(R.string.plano_carregando), "");
@@ -115,106 +115,81 @@ public class PlanoAlimentarActivity extends BaseActivity {
             status.ocultar();
         }
 
-        // Desmarcar: continua apagando os registros que faltam (o aviso aparece só no último).
-        if (!remocoesPendentes.isEmpty()) {
-            if (!vm.error.isEmpty()) {
-                remocoesPendentes.clear();
-            } else if (vm.ready()) {
-                vm.message = "";
-                vm.delete(RecordsApi.MEALS, remocoesPendentes.poll());
-                return;
-            }
-        }
-
         if (!vm.message.isEmpty()) {
             toast(vm.message);
             vm.message = "";
         }
     }
 
-    /**
-     * Toque no card: marca (cria o registro de hoje) ou desmarca (apaga todos os registros de hoje
-     * que contam como esta refeição, inclusive os de versões anteriores do plano, para o histórico
-     * também mostrar a refeição como não feita).
-     */
+    private boolean podeGravar() {
+        return vm.ready() && vm.error.isEmpty();
+    }
+
+    /** O estado é idempotente e usa a identidade da refeição, inclusive entre versões do plano. */
     private void alternar(RefeicaoPacienteAdapter.Item item) {
-        if (!own || !vm.ready() || !remocoesPendentes.isEmpty()) return;
-        String nome = item.titulo.contains(" - ")
-                ? item.titulo.substring(item.titulo.indexOf(" - ") + 3)
-                : item.titulo;
-        List<JSONObject> registros = registrosDeHoje(item.id, nome);
-        if (!registros.isEmpty()) {
-            for (JSONObject r : registros) remocoesPendentes.add(r.optString("id"));
-            vm.delete(RecordsApi.MEALS, remocoesPendentes.poll());
-            return;
-        }
+        if (!own || !podeGravar()) return;
         try {
-            vm.save(RecordsApi.MEALS, null,
-                    new JSONObject().put("mealPlanItemId", item.id).put("mealName", nome));
+            vm.save(RecordsApi.MEAL_COMPLETIONS, null, new JSONObject()
+                    .put("plannedMealId", item.id)
+                    .put("date", RecordFormatting.todayDate().toString())
+                    .put("completed", !item.feita));
         } catch (JSONException e) {
             vm.report("Não foi possível preparar o registro.");
         }
     }
 
-    /** Diálogo da anotação do dia: uma anotação por dia (se já existir, é editada). */
     private void abrirAnotacao() {
-        if (!vm.ready()) return;
-        JSONObject existente = anotacaoDeHoje();
-        String atual = existente == null ? null : RecordFormatting.value(existente, "notes");
-        pedirTexto(getString(R.string.anotacao_do_dia_titulo), getString(R.string.anotacao_hint),
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                        | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
-                atual, texto -> salvarAnotacao(existente, texto));
-    }
-
-    private void salvarAnotacao(JSONObject existente, String texto) {
-        if (texto.length() > 500) {
-            toast(R.string.anotacao_muito_longa);
-            return;
-        }
-        try {
-            if (existente != null) {
-                vm.save(RecordsApi.MEALS, existente.optString("id"),
-                        new JSONObject().put("notes", texto));
-            } else {
-                // Um minuto antes de agora: o servidor recusa horários no futuro (relógios diferentes).
-                vm.save(RecordsApi.MEALS, null, new JSONObject()
-                        .put("mealName", RecordFormatting.ANOTACAO_DO_DIA)
-                        .put("consumedAt", Instant.now().minusSeconds(60).toString())
-                        .put("notes", texto));
+        if (!podeGravar()) return;
+        String atual = "";
+        JSONArray notas = vm.items(RecordsApi.DAILY_NOTES);
+        for (int i = 0; i < notas.length(); i++) {
+            JSONObject nota = notas.optJSONObject(i);
+            if (nota != null && RecordFormatting.todayDate().toString().equals(nota.optString("date"))) {
+                atual = RecordFormatting.value(nota, "notes");
+                break;
             }
-        } catch (JSONException e) {
-            vm.report("Não foi possível preparar a anotação.");
         }
+        DialogInputBinding campo = DialogInputBinding.inflate(getLayoutInflater());
+        campo.etDialog.setHint(R.string.anotacao_hint);
+        campo.etDialog.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        campo.etDialog.setText(atual);
+        campo.etDialog.setSelection(atual.length());
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.anotacao_do_dia_titulo)
+                .setView(campo.getRoot())
+                .setNegativeButton(R.string.cancelar, null)
+                .setPositiveButton(R.string.salvar, null)
+                .create();
+        registrarDialog(dialog);
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String texto = campo.etDialog.getText().toString().trim();
+            if (texto.length() > 500) {
+                toast(R.string.anotacao_muito_longa);
+                return;
+            }
+            try {
+                vm.save(RecordsApi.DAILY_NOTES, null, new JSONObject()
+                        .put("date", RecordFormatting.todayDate().toString()).put("notes", texto));
+                dialog.dismiss();
+            } catch (JSONException e) {
+                vm.report("Não foi possível preparar a anotação.");
+            }
+        }));
+        dialog.show();
     }
 
-    /**
-     * Registros de hoje que contam como esta refeição: mesmo id ou mesmo nome (a mesma regra do
-     * "Registro diário"). Vazio se a refeição ainda não foi feita hoje.
-     */
-    private List<JSONObject> registrosDeHoje(String mealPlanItemId, String nome) {
-        List<JSONObject> encontrados = new ArrayList<>();
+    private boolean realizadaHoje(JSONObject meal) {
         JSONArray registros = vm.items(RecordsApi.MEALS);
         for (int i = 0; i < registros.length(); i++) {
             JSONObject r = registros.optJSONObject(i);
-            if (r == null || RecordFormatting.isAnotacao(r)
-                    || !RecordFormatting.today(r.optString("consumedAt"))) continue;
-            if (mealPlanItemId.equals(r.optString("mealPlanItemId"))
-                    || nome.trim().equalsIgnoreCase(r.optString("mealName").trim())) {
-                encontrados.add(r);
+            if (r == null || !RecordFormatting.today(r.optString("consumedAt"))) continue;
+            String logical = RecordFormatting.value(meal, "logicalId");
+            if ((!logical.isEmpty() && logical.equals(RecordFormatting.value(r, "logicalMealId")))
+                    || meal.optString("id").equals(RecordFormatting.value(r, "mealPlanItemId"))) {
+                return r.optBoolean("completed", true);
             }
         }
-        return encontrados;
-    }
-
-    /** Anotação do dia já gravada hoje (null se não houver). */
-    private JSONObject anotacaoDeHoje() {
-        JSONArray registros = vm.items(RecordsApi.MEALS);
-        for (int i = 0; i < registros.length(); i++) {
-            JSONObject r = registros.optJSONObject(i);
-            if (r != null && RecordFormatting.isAnotacao(r)
-                    && RecordFormatting.today(r.optString("consumedAt"))) return r;
-        }
-        return null;
+        return false;
     }
 }

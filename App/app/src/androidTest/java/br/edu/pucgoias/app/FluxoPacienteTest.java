@@ -13,6 +13,15 @@ import static androidx.test.espresso.matcher.ViewMatchers.*;
 
 @RunWith(AndroidJUnit4.class)
 public class FluxoPacienteTest {
+    @org.junit.Before public void prepararSessao() {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(br.edu.pucgoias.app.data.Sessao::sair);
+        if (android.os.Build.VERSION.SDK_INT >= 37)
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                    .grantRuntimePermission("br.edu.pucgoias.app", "android.permission.ACCESS_LOCAL_NETWORK");
+    }
+    @org.junit.After public void limparSessao() {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(br.edu.pucgoias.app.data.Sessao::sair);
+    }
     @Test public void loginVazioMostraErros() {
         try (ActivityScenario<LoginActivity> scenario = ActivityScenario.launch(LoginActivity.class)) {
             onView(withId(R.id.btnEntrar)).perform(scrollTo(), click());

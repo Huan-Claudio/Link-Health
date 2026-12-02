@@ -29,9 +29,9 @@ public class RascunhoRefeicao {
     /** Card novo, criado pelo botão "+ Adicionar Refeição". */
     public RascunhoRefeicao(String nome, String horario) {
         this.nome = nome;
-        this.horario = horario;
+        this.horario = horario == null ? "" : horario;
         this.nomeSalvo = nome;
-        this.horarioSalvo = horario;
+        this.horarioSalvo = this.horario;
     }
 
     /** Card de uma refeição que já está gravada no plano. */
@@ -73,7 +73,9 @@ public class RascunhoRefeicao {
 
     /** O servidor devolve "08:00:00"; a tela mostra "08:00". */
     static String horarioCurto(String horario) {
-        return horario != null && horario.matches("\\d{2}:\\d{2}.*") ? horario.substring(0, 5) : "00:00";
+        if (horario == null) return "";
+        try { return java.time.LocalTime.parse(horario).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", java.util.Locale.ROOT)); }
+        catch (java.time.format.DateTimeParseException invalid) { return ""; }
     }
 
     /** Usa a grafia da lista de tipos ("Café da Manhã" -> "Café da manhã"). */

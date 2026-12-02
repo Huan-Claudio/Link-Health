@@ -1,5 +1,6 @@
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.net.URI
 import java.util.Collections
 
 plugins {
@@ -33,13 +34,29 @@ fun detectarHostBackend(): String {
         .filterIsInstance<Inet4Address>()
         .firstOrNull { address -> !address.isLoopbackAddress && !address.isLinkLocalAddress && address.isSiteLocalAddress }
         ?.hostAddress
-        ?: throw GradleException("Nao foi encontrado um IPv4 local para acessar o backend. Conecte-se a uma rede ou defina LINK_HEALTH_BACKEND_HOST.")
+        ?: "10.0.2.2" // Alias do computador no emulador, inclusive sem Wi-Fi ativo.
 }
 
-val backendHost = System.getenv("LINK_HEALTH_BACKEND_HOST")
-    ?.trim()
-    ?.takeIf { it.isNotEmpty() }
-    ?: detectarHostBackend()
+// O modo de testes informa a URL completa, incluindo a porta efetivamente escolhida.
+// HOST continua aceito para os comandos/instalacoes anteriores.
+val backendBaseUrl = run {
+    val configured = System.getenv("LINK_HEALTH_BACKEND_URL")?.trim()?.takeIf { it.isNotEmpty() }
+    val value = configured ?: run {
+        val host = System.getenv("LINK_HEALTH_BACKEND_HOST")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: detectarHostBackend()
+        val port = System.getenv("LINK_HEALTH_BACKEND_PORT")?.trim()?.takeIf { it.isNotEmpty() } ?: "8080"
+        "http://$host:$port"
+    }
+    val uri = try { URI(value) } catch (e: Exception) {
+        throw GradleException("LINK_HEALTH_BACKEND_URL deve ser uma URL HTTP/HTTPS valida.")
+    }
+    if (uri.scheme !in listOf("http", "https") || uri.host.isNullOrBlank() ||
+        uri.userInfo != null || uri.query != null || uri.fragment != null ||
+        uri.path !in listOf("", "/") || (uri.port != -1 && uri.port !in 1..65535)) {
+        throw GradleException("Use uma URL como http://192.168.1.10:18080, sem senha, caminho ou parametros.")
+    }
+    uri.toASCIIString().trimEnd('/')
+}
 
 // Evita que arquivos temporários do Gradle fiquem bloqueados pela sincronização do OneDrive.
 val testBuildDirectory = providers.gradleProperty("linkHealthBuildDir").orNull
@@ -71,7 +88,7 @@ android {
         debug {
             // IP identificado automaticamente em cada build de desenvolvimento.
             // A configuração é exclusiva do build debug; a versão publicada usa HTTPS.
-            buildConfigField("String", "BACKEND_BASE_URL", "\"http://${backendHost}:8080\"")
+            buildConfigField("String", "BACKEND_BASE_URL", "\"${backendBaseUrl}\"")
         }
         release {
             optimization {

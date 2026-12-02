@@ -18,10 +18,12 @@ public class BuscaPacienteAdapter extends RecyclerView.Adapter<BuscaPacienteAdap
     @Override public void onBindViewHolder(Holder h, int position) {
         JSONObject p = model.results.optJSONObject(position);
         String id = p.optString("id"), name = p.optString("fullName"), status = model.status(id);
-        h.binding.tvNome.setText(name + (status.equals("ATIVO") ? " · Vinculado" : status.equals("PENDENTE") ? " · Convite pendente" : ""));
+        boolean available = p.optBoolean("availableForInvitation", true);
+        h.binding.tvNome.setText(name + (status.equals("ATIVO") ? " · Vinculado" : !available ? " · Paciente já vinculado"
+                : status.equals("PENDENTE") ? " · Convite pendente" : ""));
         h.binding.tvAvatar.setText(name.isEmpty() ? "" : name.substring(0, 1));
         h.binding.btnAdicionar.setContentDescription("Convidar " + name);
-        h.binding.btnAdicionar.setEnabled(model.loaded && !model.loading && !model.pending && status.isEmpty());
+        h.binding.btnAdicionar.setEnabled(available && model.loaded && !model.loading && !model.pending && status.isEmpty());
         h.binding.btnAdicionar.setOnClickListener(v -> invite.send(id));
     }
     @Override public int getItemCount() { return model.results.length(); }

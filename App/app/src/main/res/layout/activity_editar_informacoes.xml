@@ -138,6 +138,43 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/tvLabelTelefone" />
 
+            <TextView
+                android:id="@+id/tvLabelDocumentoPerfil"
+                style="@style/LH.Text.Label"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text="@string/label_cpf"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/etTelefone" />
+            <EditText
+                android:id="@+id/etDocumentoPerfil"
+                style="@style/LH.Input"
+                android:background="@drawable/bg_input_read_only"
+                android:textColor="@color/lh_text_secondary"
+                android:layout_width="0dp"
+                android:layout_marginTop="6dp"
+                android:enabled="false"
+                android:focusable="false"
+                android:clickable="false"
+                android:longClickable="false"
+                android:importantForAutofill="no"
+                android:inputType="none"
+                android:contentDescription="Documento do cadastro, somente leitura"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/tvLabelDocumentoPerfil" />
+            <TextView
+                android:id="@+id/tvDocumentoSomenteLeitura"
+                style="@style/LH.Text.Caption"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/documento_nao_alteravel"
+                android:textColor="@color/lh_text_secondary"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/etDocumentoPerfil" />
             <EditText
                 android:id="@+id/etSenhaAtual"
                 style="@style/LH.Input"
@@ -148,7 +185,7 @@
                 android:hint="Senha atual (para trocar e-mail ou senha)"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/etTelefone" />
+                app:layout_constraintTop_toBottomOf="@id/tvDocumentoSomenteLeitura" />
             <EditText
                 android:id="@+id/etNovaSenha"
                 style="@style/LH.Input"

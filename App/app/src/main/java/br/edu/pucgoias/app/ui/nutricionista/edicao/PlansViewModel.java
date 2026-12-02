@@ -22,9 +22,8 @@ import java.util.List;
  *
  * Regras do servidor que a tela respeita:
  * - um plano publicado não é alterado; ao salvar a primeira mudança, ele é copiado para um rascunho;
- * - o paciente só vê planos publicados (três refeições, cada uma com pelo menos um alimento).
- * Não há botão "Publicar": depois de cada "Salvar Alterações" (ou remoção de refeição) o plano é
- * publicado automaticamente quando já cumpre esse mínimo.
+ * - o paciente só vê planos publicados, com pelo menos um alimento em cada refeição existente.
+ * Salvar ou remover um card publica a mudança na mesma transação, inclusive a remoção da última refeição.
  */
 public class PlansViewModel extends ViewModel {
 
@@ -130,11 +129,11 @@ public class PlansViewModel extends ViewModel {
 
     /** Novo card local; só vai para o servidor ao tocar em "Salvar Alterações". */
     public int adicionarRefeicao(String nome) {
-        refeicoes.add(new RascunhoRefeicao(nome, "00:00"));
+        refeicoes.add(new RascunhoRefeicao(nome, ""));
         return refeicoes.size() - 1;
     }
 
-    /** Envia o card: cria/atualiza a refeição e depois apaga, cria e altera os alimentos. */
+    /** Salva o card completo e publica a nova versão em uma única operação no servidor. */
     public void salvar(RascunhoRefeicao r) {
         if (busy || loading) return;
         String problema = validar(r);
@@ -147,7 +146,7 @@ public class PlansViewModel extends ViewModel {
         r.salvando = true;
         error = null;
         changed();
-        garantirRascunho(() -> salvarCabecalho(r));
+        garantirRascunho(() -> salvarCard(r));
     }
 
     public void remover(RascunhoRefeicao r) {
@@ -162,10 +161,10 @@ public class PlansViewModel extends ViewModel {
         r.salvando = true;
         error = null;
         changed();
-        garantirRascunho(() -> enviar("DELETE", caminhoRefeicoes() + "/" + r.mealId, null, novo -> {
+        garantirRascunho(() -> enviar("DELETE", caminhoRefeicoes() + "/" + r.mealId + "?publish=true", null, novo -> {
             refeicoes.remove(r);
-            plan = novo;
-            concluir(null, "Refeição removida.");
+            draftId = null;
+            terminar(novo, null, "Refeição removida.");
         }));
     }
 
@@ -176,7 +175,7 @@ public class PlansViewModel extends ViewModel {
         if (r.nome.trim().isEmpty() || r.nome.trim().length() > 50) {
             return "Escolha o tipo da refeição.";
         }
-        if (!r.horario.matches("([01][0-9]|2[0-3]):[0-5][0-9]")) return "Escolha o horário da refeição.";
+        if (r.horario == null || !r.horario.matches("([01][0-9]|2[0-3]):[0-5][0-9]")) return "Selecione o horário da refeição";
         boolean algumAlimento = false;
         for (AlimentoRascunho a : r.alimentos) {
             if (a.texto.trim().length() > 150) return "Cada alimento pode ter até 150 caracteres.";
@@ -213,89 +212,26 @@ public class PlansViewModel extends ViewModel {
         }
     }
 
-    private void salvarCabecalho(RascunhoRefeicao r) {
+    private void salvarCard(RascunhoRefeicao r) {
         JSONObject corpo = ClinicalApi.body("name", r.nome.trim(), "time", r.horario + ":00");
-        if (r.mealId == null) {
-            enviar("POST", caminhoRefeicoes(), corpo, novo -> {
-                JSONArray meals = novo.getJSONArray("meals");
-                r.mealId = meals.getJSONObject(meals.length() - 1).getString("id");
-                r.nomeSalvo = r.nome;
-                r.horarioSalvo = r.horario;
-                plan = novo;
-                salvarAlimentos(r);
-            });
-        } else if (r.isCabecalhoAlterado()) {
-            enviar("PUT", caminhoRefeicoes() + "/" + r.mealId, corpo, novo -> {
-                r.nomeSalvo = r.nome;
-                r.horarioSalvo = r.horario;
-                plan = novo;
-                salvarAlimentos(r);
-            });
-        } else {
-            salvarAlimentos(r);
-        }
-    }
-
-    /** Uma requisição por vez; cada resposta já traz o plano atualizado. */
-    private void salvarAlimentos(RascunhoRefeicao r) {
-        String itens = caminhoRefeicoes() + "/" + r.mealId + "/items";
-        if (!r.alimentosRemovidos.isEmpty()) {
-            String id = r.alimentosRemovidos.get(0);
-            enviar("DELETE", itens + "/" + id, null, novo -> {
-                r.alimentosRemovidos.remove(id);
-                plan = novo;
-                salvarAlimentos(r);
-            });
+        try {
+            if (r.mealId != null) corpo.put("mealId", r.mealId);
+            JSONArray itens = new JSONArray();
+            for (AlimentoRascunho a : r.alimentos) {
+                if (a.texto.trim().isEmpty()) continue;
+                JSONObject item = ClinicalApi.body("description", a.texto.trim());
+                if (a.itemId != null) item.put("id", a.itemId);
+                itens.put(item);
+            }
+            corpo.put("items", itens);
+        } catch (JSONException e) {
+            falhar("Não foi possível preparar a refeição.");
             return;
         }
-        for (AlimentoRascunho a : r.alimentos) {
-            String texto = a.texto.trim();
-            if (a.itemId == null && !texto.isEmpty()) {
-                enviar("POST", itens, ClinicalApi.body("description", texto), novo -> {
-                    a.itemId = ultimoItem(novo, r.mealId);
-                    a.textoSalvo = texto;
-                    plan = novo;
-                    salvarAlimentos(r);
-                });
-                return;
-            }
-            if (a.itemId != null && texto.isEmpty()) { // campo apagado: remove o alimento
-                enviar("DELETE", itens + "/" + a.itemId, null, novo -> {
-                    a.itemId = null;
-                    a.textoSalvo = "";
-                    plan = novo;
-                    salvarAlimentos(r);
-                });
-                return;
-            }
-            if (a.itemId != null && !texto.equals(a.textoSalvo)) {
-                enviar("PUT", itens + "/" + a.itemId, ClinicalApi.body("description", texto), novo -> {
-                    a.textoSalvo = texto;
-                    plan = novo;
-                    salvarAlimentos(r);
-                });
-                return;
-            }
-        }
-        concluir(r, "Refeição Salva");
-    }
-
-    /**
-     * Fim de um salvamento ou remoção. Se o rascunho já tem o mínimo exigido, publica na hora
-     * para o paciente ver. Ao salvar um card o aviso é só "Refeição Salva"; ao remover uma
-     * refeição, avisa o que falta para o paciente ver o plano.
-     */
-    private void concluir(@Nullable RascunhoRefeicao salvo, String ok) {
-        if (isRascunho() && planoCompleto(plan)) {
-            enviar("POST", "/api/v1/meal-plans/" + plan.optString("id") + "/activate", null, novo -> {
-                draftId = null;
-                terminar(novo, salvo, ok);
-            });
-        } else {
-            terminar(plan, salvo, isRascunho() && salvo == null
-                    ? ok + " O paciente verá o plano quando houver pelo menos três refeições, cada uma com um alimento."
-                    : ok);
-        }
+        enviar("POST", "/api/v1/meal-plans/" + plan.optString("id") + "/save-meal", corpo, novo -> {
+            draftId = null;
+            terminar(novo, r, "Refeição Salva");
+        });
     }
 
     private void terminar(@Nullable JSONObject novo, @Nullable RascunhoRefeicao salvo, String aviso) {
@@ -306,34 +242,10 @@ public class PlansViewModel extends ViewModel {
         changed();
     }
 
-    /** Mínimo do servidor para publicar: três refeições, cada uma com pelo menos um alimento. */
-    private static boolean planoCompleto(@Nullable JSONObject plano) {
-        JSONArray meals = plano == null ? null : plano.optJSONArray("meals");
-        if (meals == null || meals.length() < 3) return false;
-        for (int i = 0; i < meals.length(); i++) {
-            JSONObject meal = meals.optJSONObject(i);
-            JSONArray itens = meal == null ? null : meal.optJSONArray("items");
-            if (itens == null || itens.length() == 0) return false;
-        }
-        return true;
-    }
-
     // ---------- Auxiliares ----------
 
     private String caminhoRefeicoes() {
         return "/api/v1/meal-plans/" + plan.optString("id") + "/meals";
-    }
-
-    private static String ultimoItem(JSONObject plano, String mealId) throws JSONException {
-        JSONArray meals = plano.getJSONArray("meals");
-        for (int i = 0; i < meals.length(); i++) {
-            JSONObject meal = meals.getJSONObject(i);
-            if (mealId.equals(meal.optString("id"))) {
-                JSONArray itens = meal.getJSONArray("items");
-                return itens.getJSONObject(itens.length() - 1).getString("id");
-            }
-        }
-        throw new JSONException("Refeição não encontrada");
     }
 
     /** Troca os ids do plano publicado pelos ids da cópia (a cópia mantém a mesma ordem). */

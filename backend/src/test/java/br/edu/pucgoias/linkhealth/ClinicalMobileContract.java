@@ -31,7 +31,7 @@ abstract class ClinicalMobileContract {
         String email = unique + "@example.org";
         JsonNode a = call("POST", "/api/v1/auth/register", null, Map.of("fullName", "Pessoa " + unique,
                 "email", email, "password", "SenhaTeste123", "document", unique.substring(0, 28), "role", role), 201);
-        JsonNode session = call("POST", "/api/v1/auth/mobile-session", null, Map.of("email", email, "password", "SenhaTeste123"), 200);
+        JsonNode session = call("POST", "/api/v1/auth/mobile-session", null, Map.of("email", email, "password", "SenhaTeste123", "role", role), 200);
         return new Account(a.path("id").asText(), session.path("accessToken").asText(), email);
     }
     String invite(Account n, Account p) throws Exception {
@@ -71,12 +71,12 @@ abstract class ClinicalMobileContract {
         call("POST", plans, n2.token(), null, 403);
         String id = call("POST", plans, n.token(), null, 201).path("id").asText(), path = "/api/v1/meal-plans/" + id;
         call("GET", path, p.token(), null, 403);
-        call("POST", path + "/activate", n.token(), null, 400);
         String firstMeal = null;
         for (int i = 0; i < 3; i++) {
             JsonNode plan = call("POST", path + "/meals", n.token(), Map.of("name", "Refeicao " + i, "time", "08:00:00"), 200);
             String meal = plan.path("meals").get(i).path("id").asText();
             if (firstMeal == null) firstMeal = meal;
+            if (i == 0) call("POST", path + "/activate", n.token(), null, 400);
             call("POST", path + "/meals/" + meal + "/items", n.token(), Map.of("description", "Fruta"), 200);
         }
         call("PUT", path + "/meals/" + firstMeal, n.token(), Map.of("name", "Cafe", "time", "07:30:00"), 200);
@@ -112,8 +112,8 @@ abstract class ClinicalMobileContract {
         call("PATCH", "/api/v1/me", p.token(), Map.of("fullName", "Nome alterado", "email", p.email(), "newPassword", "NovaSenha123", "currentPassword", "Incorreta123"), 400);
         call("PATCH", "/api/v1/me", p.token(), Map.of("fullName", "Nome alterado", "email", p.email(), "newPassword", "NovaSenha123", "currentPassword", "SenhaTeste123"), 200);
         call("GET", "/api/v1/me", p.token(), null, 401);
-        call("POST", "/api/v1/auth/mobile-session", null, Map.of("email", p.email(), "password", "SenhaTeste123"), 400);
-        String token = call("POST", "/api/v1/auth/mobile-session", null, Map.of("email", p.email(), "password", "NovaSenha123"), 200).path("accessToken").asText();
+        call("POST", "/api/v1/auth/mobile-session", null, Map.of("email", p.email(), "password", "SenhaTeste123", "role", "PACIENTE"), 400);
+        String token = call("POST", "/api/v1/auth/mobile-session", null, Map.of("email", p.email(), "password", "NovaSenha123", "role", "PACIENTE"), 200).path("accessToken").asText();
         assertEquals(p.id(), call("GET", "/api/v1/me", token, null, 200).path("id").asText());
         call("POST", "/api/v1/auth/logout", token, null, 204);
         call("GET", "/api/v1/me", token, null, 401);

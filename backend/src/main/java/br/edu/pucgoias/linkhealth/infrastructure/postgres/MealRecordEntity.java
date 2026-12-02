@@ -18,6 +18,8 @@ public class MealRecordEntity {
     private UUID patientId;
     @Column(name = "meal_plan_item_id")
     private UUID mealPlanItemId;
+    @Column(name = "logical_meal_id") private UUID logicalMealId;
+    @Column(nullable = false) private boolean completed;
     @Column(name = "meal_name", nullable = false, length = 120)
     private String mealName;
     @Column(name = "consumed_at", nullable = false)
@@ -36,6 +38,7 @@ public class MealRecordEntity {
         this.id = record.id();
         this.patientId = record.patientId();
         this.mealPlanItemId = record.mealPlanItemId();
+        this.logicalMealId = record.logicalMealId(); this.completed = record.completed();
         this.mealName = record.mealName();
         this.consumedAt = record.consumedAt();
         this.notes = record.notes();
@@ -48,6 +51,6 @@ public class MealRecordEntity {
     }
 
     MealRecord toDomain() {
-        return new MealRecord(id, patientId, mealPlanItemId, mealName, consumedAt, notes, createdAt, updatedAt);
+        return new MealRecord(id, patientId, mealPlanItemId, mealName, consumedAt, notes, createdAt, updatedAt, logicalMealId, completed);
     }
 }

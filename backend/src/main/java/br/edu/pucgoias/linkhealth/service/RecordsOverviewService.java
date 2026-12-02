@@ -5,6 +5,7 @@ import br.edu.pucgoias.linkhealth.api.record.RecordsSummaryResponse;
 import br.edu.pucgoias.linkhealth.domain.*;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
@@ -25,10 +26,12 @@ public class RecordsOverviewService {
     private final UserAccountService accounts;
     private final PatientAccessService access;
     private final PatientPlannedMealsService plans;
+    private final MealHistoryService mealHistory;
+    private final Clock clock;
 
     public RecordsOverviewService(WaterIntakeRepository water, MealRecordRepository meals,
             WeightRecordRepository weights, EvolutionPhotoRecordRepository photos, FollowUpRepository followUps,
-            UserAccountService accounts, PatientAccessService access, PatientPlannedMealsService plans) {
+            UserAccountService accounts, PatientAccessService access, PatientPlannedMealsService plans, MealHistoryService mealHistory, Clock clock) {
         this.water = water;
         this.meals = meals;
         this.weights = weights;
@@ -37,13 +40,15 @@ public class RecordsOverviewService {
         this.accounts = accounts;
         this.access = access;
         this.plans = plans;
+        this.mealHistory = mealHistory;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public RecordsSummaryResponse summary(UUID patientId, LocalDate requestedDate, String zoneId) {
         authorize(patientId);
         ZoneId zone = RecordDates.zone(zoneId);
-        LocalDate date = requestedDate == null ? LocalDate.now(zone) : requestedDate;
+        LocalDate date = requestedDate == null ? LocalDate.now(clock.withZone(zone)) : requestedDate;
         FollowUp current = followUps.findByPatientId(patientId).stream()
                 .filter(f -> f.status() == FollowUpStatus.ATIVO)
                 .max(Comparator.comparing(FollowUp::invitedAt).thenComparing(FollowUp::id)).orElse(null);
@@ -51,14 +56,14 @@ public class RecordsOverviewService {
                 .filter(w -> !w.measuredAt().atZone(zone).toLocalDate().isAfter(date))
                 .max(Comparator.comparing(WeightRecord::measuredAt).thenComparing(WeightRecord::id))
                 .map(WeightRecord::weightKg).orElse(null);
+        var dailyMeals=mealHistory.day(patientId,date,zone);
         return new RecordsSummaryResponse(date,
                 water.findByPatientId(patientId).stream().filter(w -> on(w.consumedAt(), date, zone))
                         .mapToLong(WaterIntake::amountMilliliters).sum(),
                 current == null ? null : current.waterGoalMl(),
                 current == null ? null : current.objective(),
                 current == null ? null : accounts.find(current.nutritionistId()).fullName(),
-                meals.findByPatientId(patientId).stream().filter(m -> on(m.consumedAt(), date, zone)).count(),
-                plans.list(patientId).size(), weight,
+                dailyMeals.completedCount(), dailyMeals.plannedCount(), weight,
                 photos.findByPatientId(patientId).stream()
                         .filter(p -> p.uploadStatus() == PhotoUploadStatus.STORED && on(p.capturedAt(), date, zone)).count());
     }
@@ -71,7 +76,8 @@ public class RecordsOverviewService {
         for (WaterIntake w : water.findByPatientId(patientId)) {
             day(days, w.consumedAt(), zone).water += w.amountMilliliters();
         }
-        for (MealRecord m : meals.findByPatientId(patientId)) day(days, m.consumedAt(), zone).meals++;
+        Map<LocalDate,MealHistoryService.Day> mealDays=mealHistory.history(patientId,zone);
+        mealDays.forEach((date,value)->days.computeIfAbsent(date,ignored->new Day()));
         for (WeightRecord w : weights.findByPatientId(patientId)) {
             Day entry = day(days, w.measuredAt(), zone);
             if (entry.weightAt == null || w.measuredAt().isAfter(entry.weightAt)
@@ -84,8 +90,11 @@ public class RecordsOverviewService {
         for (EvolutionPhotoRecord p : photos.findByPatientId(patientId)) {
             if (p.uploadStatus() == PhotoUploadStatus.STORED) day(days, p.capturedAt(), zone).photos++;
         }
-        return days.entrySet().stream().map(e -> new RecordsHistoryResponse(e.getKey(), e.getValue().water,
-                e.getValue().meals, e.getValue().weight, e.getValue().photos)).toList();
+        return days.entrySet().stream().map(e -> {
+            var daily=mealDays.getOrDefault(e.getKey(),new MealHistoryService.Day(List.of(),"",false,0));
+            return new RecordsHistoryResponse(e.getKey(), e.getValue().water,
+                daily.completedCount(), e.getValue().weight, e.getValue().photos,daily.meals(),daily.notes(),daily.planKnown());
+        }).toList();
     }
 
     private void authorize(UUID patientId) {

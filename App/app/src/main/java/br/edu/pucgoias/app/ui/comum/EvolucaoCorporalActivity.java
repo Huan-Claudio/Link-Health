@@ -78,12 +78,13 @@ public class EvolucaoCorporalActivity extends BaseActivity {
         screen.state(vm);
         if (vm.loading > 0) return;
         screen.rows.removeAllViews();
+        if (!vm.error.isEmpty()) return;
         JSONArray records = vm.items(RecordsApi.ASSESSMENTS);
         Set<String> photoIds = new HashSet<>(), weightIds = new HashSet<>();
         if (records.length() == 0)
             screen.card(
                     "Sua evolução ao longo do tempo",
-                    "Cada avaliação reúne frente, lado, costas e peso. Registre uma nova avaliação"
+                    "Cada avaliação reúne as vistas frontal, posterior, laterais direita e esquerda e o peso. Registre uma nova avaliação"
                         + " para começar.");
         for (int i = 0; i < records.length(); i++) {
             JSONObject record = records.optJSONObject(i);
@@ -92,6 +93,7 @@ public class EvolucaoCorporalActivity extends BaseActivity {
             // Card: grade 2x2 (Frente | Costas / Lado direito | Lado esquerdo), com peso e data abaixo.
             ItemAvaliacaoEvolucaoBinding item =
                     ItemAvaliacaoEvolucaoBinding.inflate(getLayoutInflater(), screen.rows, false);
+            item.getRoot().setTag("assessment-" + record.optString("id"));
             item.tvPesoAvaliacao.setText(
                     getString(R.string.peso_avaliacao, record.optString("weightKg")));
             item.tvDataAvaliacao.setText(RecordFormatting.time(record.optString("recordedAt")));
@@ -104,19 +106,24 @@ public class EvolucaoCorporalActivity extends BaseActivity {
                 R.string.foto_lado_direito,
                 R.string.foto_lado_esquerdo
             };
-            // Posição da foto no servidor e página dela no álbum "Ver fotos".
-            // O servidor guarda só três fotos (FRONT, SIDE, BACK): "Lado esquerdo" fica como "Sem foto".
-            String[] posicoes = {"FRONT", "BACK", "SIDE", null};
-            int[] paginas = {0, 2, 1, -1};
+            String[] posicoes = {"FRONT", "BACK", "RIGHT_SIDE", "LEFT_SIDE"};
             JSONArray photos = record.optJSONArray("photos");
             for (int j = 0; j < celulas.length; j++) {
                 ViewFotoAvaliacaoBinding celula = celulas[j];
                 celula.tvRotulo.setText(rotulos[j]);
                 celula.ivFoto.setContentDescription(
                         getString(R.string.foto_de, getString(rotulos[j])));
-                JSONObject photo =
-                        posicoes[j] == null ? null : fotoNaPosicao(photos, posicoes[j], paginas[j]);
+                int indice = indiceNaPosicao(photos, posicoes[j]);
+                // A lateral antiga nao informa o lado: continua identificada como registro anterior.
+                if (indice < 0 && j == 2) indice = indiceNaPosicao(photos, "SIDE");
+                JSONObject photo = indice < 0 ? null : photos.optJSONObject(indice);
+                if (photo != null) {
+                    String label = EvolutionBook.positionName(this, photo);
+                    celula.tvRotulo.setText(label);
+                    celula.ivFoto.setContentDescription(getString(R.string.foto_de, label));
+                }
                 if (photo == null) {
+                    celula.tvSemFoto.setText(R.string.foto_nao_registrada);
                     celula.tvSemFoto.setVisibility(View.VISIBLE);
                     celula.getRoot().setEnabled(false);
                     celula.getRoot().setClickable(false);
@@ -124,7 +131,7 @@ public class EvolucaoCorporalActivity extends BaseActivity {
                 }
                 String id = photo.optString("photoId");
                 photoIds.add(id);
-                final int pagina = paginas[j];
+                final int pagina = indice;
                 celula.getRoot()
                         .setOnClickListener(
                                 v ->
@@ -223,13 +230,13 @@ public class EvolucaoCorporalActivity extends BaseActivity {
         }
     }
 
-    /** Foto da posição pedida (FRONT, SIDE, BACK); se o servidor não informar a posição, usa a ordem. */
-    private static JSONObject fotoNaPosicao(JSONArray photos, String posicao, int ordem) {
-        if (photos == null) return null;
+    /** A identidade da vista vem do servidor; a ordem do array nunca substitui uma posição ausente. */
+    private static int indiceNaPosicao(JSONArray photos, String position) {
+        if (photos == null) return -1;
         for (int i = 0; i < photos.length(); i++) {
             JSONObject photo = photos.optJSONObject(i);
-            if (photo != null && posicao.equals(photo.optString("position"))) return photo;
+            if (photo != null && position.equals(photo.optString("position"))) return i;
         }
-        return photos.optJSONObject(ordem);
+        return -1;
     }
 }

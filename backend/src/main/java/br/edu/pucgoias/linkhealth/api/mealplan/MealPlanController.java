@@ -80,9 +80,17 @@ public class MealPlanController {
     }
 
     @DeleteMapping("/meal-plans/{planId}/meals/{mealId}")
-    public MealPlan removeMeal(@PathVariable UUID planId, @PathVariable UUID mealId) {
+    public MealPlan removeMeal(@PathVariable UUID planId, @PathVariable UUID mealId,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean publish) {
         access.plan(planId, true);
-        return service.removeMeal(planId, mealId);
+        return publish ? service.removeAndPublish(planId, mealId) : service.removeMeal(planId, mealId);
+    }
+
+    @PostMapping("/meal-plans/{planId}/save-meal")
+    public MealPlan saveMeal(@PathVariable UUID planId, @Valid @RequestBody SaveMealRequest request) {
+        access.plan(planId, true);
+        return service.saveMeal(planId, request.mealId(), request.name(), request.time(), request.items().stream()
+                .map(i -> new br.edu.pucgoias.linkhealth.domain.MealItem(i.id(), i.description())).toList());
     }
 
     @PostMapping("/meal-plans/{planId}/meals/{mealId}/items")

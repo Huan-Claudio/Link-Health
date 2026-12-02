@@ -107,6 +107,7 @@
 
             <EditText
                 android:id="@+id/etSenha"
+                android:saveEnabled="false"
                 style="@style/LH.Input"
                 android:layout_width="0dp"
                 android:layout_marginTop="6dp"

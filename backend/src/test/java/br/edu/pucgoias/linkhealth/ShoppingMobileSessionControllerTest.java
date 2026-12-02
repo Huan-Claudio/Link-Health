@@ -74,7 +74,7 @@ class ShoppingMobileSessionControllerTest {
     private String login(String email) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/auth/mobile-session")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"senha1234\"}"))
+                        .content("{\"email\":\"" + email + "\",\"password\":\"senha1234\",\"role\":\"PACIENTE\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
         return JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");

@@ -23,7 +23,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <TextView
+        <br.edu.pucgoias.app.ui.comum.ProfileAvatarView
             android:id="@+id/tvAvatar"
             android:layout_width="40dp"
             android:layout_height="40dp"

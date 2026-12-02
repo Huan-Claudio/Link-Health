@@ -32,7 +32,7 @@
             android:layout_height="wrap_content">
 
             <!-- Avatar com botão de editar foto -->
-            <TextView
+            <br.edu.pucgoias.app.ui.comum.ProfileAvatarView
                 android:id="@+id/tvAvatar"
                 android:layout_width="100dp"
                 android:layout_height="100dp"
