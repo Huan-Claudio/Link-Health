@@ -19,6 +19,12 @@ import org.json.JSONObject;
 
 /** Dashboard alimentado pelos registros da conta autenticada. */
 public class HomePacienteActivity extends BaseActivity {
+
+    /** Mostra o aviso "Sem conexão com a API" (ver BaseActivity). */
+    @Override
+    protected boolean mostraAvisoConexao() {
+        return true;
+    }
     private ActivityHomePacienteBinding binding;
     private RecordsViewModel vm;
 

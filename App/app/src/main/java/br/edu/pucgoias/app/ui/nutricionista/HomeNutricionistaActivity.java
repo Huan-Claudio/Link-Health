@@ -20,6 +20,12 @@ import br.edu.pucgoias.app.util.TextoAlterado;
 
 /** Entrada das funções conectadas, usando os acompanhamentos reais já existentes. */
 public class HomeNutricionistaActivity extends BaseActivity {
+
+    /** Mostra o aviso "Sem conexão com a API" (ver BaseActivity). */
+    @Override
+    protected boolean mostraAvisoConexao() {
+        return true;
+    }
     private ActivityHomeNutricionistaBinding binding;
     private LinkedPatientAdapter adapter;
     private final List<RecommendedProductsApi.Patient> patients = new ArrayList<>();

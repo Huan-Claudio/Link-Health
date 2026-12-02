@@ -9,6 +9,8 @@
         <exclude domain="sharedpref" path="link_health_revocations.xml" />
         <exclude domain="sharedpref" path="link_health_meal_reminders.xml" />
         <exclude domain="sharedpref" path="link_health_reminder_preferences.xml" />
+        <exclude domain="database" path="link_health_local.db" />
+        <exclude domain="file" path="fotos_evolucao/" />
         <!-- TODO: Use <include> and <exclude> to control what is backed up.
         <include .../>
         <exclude .../>
@@ -19,6 +21,8 @@
         <exclude domain="sharedpref" path="link_health_revocations.xml" />
         <exclude domain="sharedpref" path="link_health_meal_reminders.xml" />
         <exclude domain="sharedpref" path="link_health_reminder_preferences.xml" />
+        <exclude domain="database" path="link_health_local.db" />
+        <exclude domain="file" path="fotos_evolucao/" />
     </device-transfer>
     <!--
     <device-transfer>

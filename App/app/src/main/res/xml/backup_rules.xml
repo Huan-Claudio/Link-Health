@@ -10,6 +10,8 @@
     <exclude domain="sharedpref" path="link_health_revocations.xml" />
     <exclude domain="sharedpref" path="link_health_meal_reminders.xml" />
     <exclude domain="sharedpref" path="link_health_reminder_preferences.xml" />
+    <exclude domain="database" path="link_health_local.db" />
+    <exclude domain="file" path="fotos_evolucao/" />
     <!--
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>

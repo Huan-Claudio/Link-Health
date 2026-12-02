@@ -167,6 +167,9 @@
     <string name="plano_carregando">Carregando plano…</string>
     <string name="plano_status_erro">Não foi possível concluir</string>
     <string name="toque_tentar_novamente">Toque aqui para tentar novamente.</string>
+    <string name="sem_conexao_api">Sem conexão com a API. Conecte-se novamente ao servidor.</string>
+    <string name="tentar_novamente">Tentar novamente</string>
+    <string name="fechar_aviso">Fechar aviso</string>
     <string name="remover_refeicao_titulo">Remover refeição?</string>
     <string name="remover_refeicao_msg">A refeição e os alimentos dela serão removidos do plano.</string>
     <string name="sair_sem_salvar_titulo">Sair sem salvar?</string>

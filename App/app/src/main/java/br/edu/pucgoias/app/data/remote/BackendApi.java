@@ -5,6 +5,9 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 
 import br.edu.pucgoias.app.BuildConfig;
+import br.edu.pucgoias.app.data.EstadoConexao;
+import br.edu.pucgoias.app.data.local.CacheLocal;
+import br.edu.pucgoias.app.data.local.FotosLocais;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -26,6 +29,9 @@ import java.util.concurrent.Executors;
 final class BackendApi {
 
     private static final String LOG_TAG = "LinkHealthApi";
+
+    /** Mensagem de falta de conexão (a mesma de R.string.sem_conexao_api). */
+    static final String SEM_CONEXAO = "Sem conexão com a API. Conecte-se novamente ao servidor.";
 
     interface Callback {
         void onSuccess(String body);
@@ -75,6 +81,7 @@ final class BackendApi {
                         connection = open("GET", path, token);
                         connection.setRequestProperty("Accept", "image/jpeg, image/png");
                         int status = connection.getResponseCode();
+                        EstadoConexao.marcarConectado();
                         if (status < 200 || status >= 300) {
                             callback.onError(
                                     errorMessage(read(connection.getErrorStream()), status));
@@ -100,9 +107,18 @@ final class BackendApi {
                                     throw new IOException("Photo too large");
                                 output.write(buffer, 0, count);
                             }
-                            callback.onSuccess(output.toByteArray());
+                            byte[] foto = output.toByteArray();
+                            // Foto de evolução fica salva (cifrada) para ver sem conexão (R5).
+                            if (FotosLocais.podeGuardar(path)) FotosLocais.salvar(path, foto);
+                            callback.onSuccess(foto);
                         }
                     } catch (IOException exception) {
+                        EstadoConexao.marcarSemConexao();
+                        byte[] salva = FotosLocais.podeGuardar(path) ? FotosLocais.ler(path) : null;
+                        if (salva != null) {
+                            callback.onSuccess(salva);
+                            return;
+                        }
                         callback.onError(
                                 "Não foi possível carregar a foto. Confira a conexão e tente"
                                     + " novamente.");
@@ -160,6 +176,7 @@ final class BackendApi {
                             output.write(suffix);
                         }
                         int status = connection.getResponseCode();
+                        EstadoConexao.marcarConectado();
                         String response =
                                 read(
                                         status >= 200 && status < 300
@@ -168,6 +185,7 @@ final class BackendApi {
                         if (status >= 200 && status < 300) callback.onSuccess(response);
                         else callback.onError(errorMessage(response, status));
                     } catch (IOException exception) {
+                        EstadoConexao.marcarSemConexao();
                         callback.onError(
                                 "Não foi possível confirmar o envio da foto. Atualize a tela antes"
                                     + " de tentar novamente.");
@@ -242,6 +260,7 @@ final class BackendApi {
                             body.writeTo(out);
                         }
                         int status = connection.getResponseCode();
+                        EstadoConexao.marcarConectado();
                         String response =
                                 read(
                                         status >= 200 && status < 300
@@ -250,6 +269,7 @@ final class BackendApi {
                         if (status >= 200 && status < 300) callback.onSuccess(response);
                         else callback.onError(errorMessage(response, status));
                     } catch (IOException e) {
+                        EstadoConexao.marcarSemConexao();
                         callback.onError(
                                 "Não foi possível confirmar o registro. Tente salvar novamente; o"
                                     + " mesmo envio não será duplicado.");
@@ -285,6 +305,7 @@ final class BackendApi {
                             }
                         }
                         int status = connection.getResponseCode();
+                        EstadoConexao.marcarConectado();
                         String response =
                                 read(
                                         status >= 200 && status < 300
@@ -295,12 +316,18 @@ final class BackendApi {
                             else callback.onError(errorMessage(response, status));
                             return;
                         }
+                        // Consulta que deu certo fica salva no aparelho para uso sem conexão (R5).
+                        if ("GET".equals(method) && CacheLocal.podeGuardar(path)) {
+                            CacheLocal.salvar(path, response);
+                        }
                         callback.onSuccess(response);
                     } catch (IOException exception) {
                         Log.e(LOG_TAG, "Falha na chamada " + method + " " + path, exception);
-                        callback.onError(
-                                "Não foi possível conectar ao servidor. Verifique se a API está em"
-                                    + " execução.");
+                        EstadoConexao.marcarSemConexao();
+                        // Sem API: a consulta usa a última resposta salva; gravações não são feitas.
+                        String salva = "GET".equals(method) ? CacheLocal.ler(path) : null;
+                        if (salva != null) callback.onSuccess(salva);
+                        else callback.onError(SEM_CONEXAO);
                     } finally {
                         if (connection != null) connection.disconnect();
                     }

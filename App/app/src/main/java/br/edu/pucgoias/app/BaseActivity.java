@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.text.InputType;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -24,11 +25,14 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
 
+import br.edu.pucgoias.app.data.EstadoConexao;
 import br.edu.pucgoias.app.data.MockData;
 import br.edu.pucgoias.app.data.Sessao;
 import br.edu.pucgoias.app.databinding.DialogInputBinding;
 import br.edu.pucgoias.app.databinding.ItemMenuCardBinding;
+import br.edu.pucgoias.app.databinding.ViewAvisoConexaoBinding;
 import br.edu.pucgoias.app.databinding.ViewHeaderBinding;
 import br.edu.pucgoias.app.model.Paciente;
 import br.edu.pucgoias.app.ui.auth.LoginActivity;
@@ -50,6 +54,11 @@ public abstract class BaseActivity extends AppCompatActivity {
     private boolean sessaoExpirada;
     /** Diálogo aberto no momento; é fechado em onDestroy para não vazar a janela ao girar a tela. */
     @Nullable private Dialog dialogAberto;
+    /** Raiz da tela (setContentView) e aviso fixo de sem conexão com a API (R5). */
+    @Nullable private View raizTela;
+    @Nullable private Snackbar avisoConexao;
+    /** O usuário fechou o aviso no X: não volta nesta tela até a conexão voltar. */
+    private boolean avisoFechado;
 
     @Nullable private Runnable acaoAguardandoRede;
     private final android.os.Handler atualizacaoAvisos=new android.os.Handler(android.os.Looper.getMainLooper());
@@ -104,6 +113,8 @@ public abstract class BaseActivity extends AppCompatActivity {
                 SystemBarStyle.dark(Color.TRANSPARENT),
                 SystemBarStyle.dark(Color.TRANSPARENT));
         super.onCreate(savedInstanceState);
+        // Login e homes mostram o aviso enquanto a API não responde e o escondem quando ela volta.
+        if (mostraAvisoConexao()) EstadoConexao.semConexao().observe(this, this::mostrarEstadoConexao);
 
         // A Application restaura a sessao cifrada; sem token valido localmente, retorna ao login.
         if (exigeSessao() && !Sessao.isLogado()) {
@@ -141,6 +152,53 @@ public abstract class BaseActivity extends AppCompatActivity {
     @Override protected void onPause() {
         atualizacaoAvisos.removeCallbacks(consultarAceites);
         super.onPause();
+    }
+
+    /**
+     * Aviso fixo na parte de baixo da tela enquanto a API não responde. As consultas continuam
+     * mostrando os dados salvos no aparelho (CacheLocal); o aviso some quando o servidor responde.
+     */
+    private void mostrarEstadoConexao(Boolean semConexao) {
+        if (Boolean.TRUE.equals(semConexao)) {
+            if (raizTela == null || avisoFechado
+                    || (avisoConexao != null && avisoConexao.isShownOrQueued())) return;
+            Snackbar aviso = Snackbar.make(raizTela, R.string.sem_conexao_api, Snackbar.LENGTH_INDEFINITE);
+            // Conteúdo próprio (view_aviso_conexao.xml) para o X ficar no canto superior direito:
+            // esconde o texto/ação padrão do Snackbar e usa a mensagem e os botões do layout.
+            ViewGroup barra = (ViewGroup) aviso.getView();
+            for (int i = 0; i < barra.getChildCount(); i++) barra.getChildAt(i).setVisibility(View.GONE);
+            barra.setPadding(0, 0, 0, 0);
+            ViewAvisoConexaoBinding conteudo = ViewAvisoConexaoBinding.inflate(getLayoutInflater(), barra, true);
+            conteudo.btnTentarNovamente.setOnClickListener(v -> {
+                aviso.dismiss();
+                tentarReconectar();
+            });
+            conteudo.btnFecharAviso.setOnClickListener(v -> {
+                avisoFechado = true;
+                aviso.dismiss();
+            });
+            avisoConexao = aviso;
+            aviso.show();
+        } else {
+            // A conexão voltou: o aviso some e poderá aparecer de novo numa próxima queda.
+            avisoFechado = false;
+            Snackbar aviso = avisoConexao;
+            avisoConexao = null;
+            if (aviso != null) aviso.dismiss();
+        }
+    }
+
+    /**
+     * Telas que mostram o aviso de sem conexão: só o login e as homes do paciente e do
+     * nutricionista retornam true. As demais usam os dados salvos sem exibir o aviso.
+     */
+    protected boolean mostraAvisoConexao() {
+        return false;
+    }
+
+    /** "Tentar novamente": recria a tela, que volta a buscar os dados na API. */
+    protected void tentarReconectar() {
+        recreate();
     }
 
     /** Permissoes do sistema, sem modificar a preferencia escolhida na conta. */
@@ -192,6 +250,7 @@ public abstract class BaseActivity extends AppCompatActivity {
     @Override
     public void setContentView(View view) {
         super.setContentView(view);
+        raizTela = view;
         aplicarInsets(view);
     }
 

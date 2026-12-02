@@ -17,6 +17,12 @@ import br.edu.pucgoias.app.util.PerfilToggle;
 /** Figma: "Login and role selection". */
 public class LoginActivity extends BaseActivity {
 
+    /** Mostra o aviso "Sem conexão com a API" (ver BaseActivity). */
+    @Override
+    protected boolean mostraAvisoConexao() {
+        return true;
+    }
+
     private ActivityLoginBinding binding;
     private PerfilToggle toggle;
     private final AccountApi accountApi = new AccountApi();

@@ -67,6 +67,8 @@ public final class Sessao {
         } catch (Exception failure) { return false; }
     }
     public static void sair() {
+        // Os dados guardados para uso sem conexão saem junto com a conta.
+        br.edu.pucgoias.app.data.local.CacheLocal.limpar();
         if (store != null) store.clear();
         logado = false; perfil = Perfil.PACIENTE; nomeUsuario = ""; email = "";
         usuarioId = null; accessToken = ""; expiresAt = ""; avatarCode = "INITIALS"; imageVersion = "";

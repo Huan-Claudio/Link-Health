@@ -23,6 +23,7 @@ import br.edu.pucgoias.app.databinding.DialogInputBinding;
 import br.edu.pucgoias.app.model.Perfil;
 import br.edu.pucgoias.app.ui.adapter.PlanoStatusAdapter;
 import br.edu.pucgoias.app.ui.adapter.RefeicaoPacienteAdapter;
+import br.edu.pucgoias.app.ui.adapter.ShoppingMessageAdapter;
 import br.edu.pucgoias.app.ui.comum.RecordFormatting;
 import br.edu.pucgoias.app.ui.comum.RecordsViewModel;
 import br.edu.pucgoias.app.util.PatientNavigation;
@@ -43,6 +44,10 @@ public class PlanoAlimentarActivity extends BaseActivity {
     private RecordsViewModel vm;
     private PlanoStatusAdapter status;
     private RefeicaoPacienteAdapter adapter;
+    /** Erro em texto simples no topo (mesmo formato da Lista de compras); só entra na lista quando há erro. */
+    private ShoppingMessageAdapter mensagemErro;
+    private ConcatAdapter lista;
+    private boolean erroVisivel;
     private boolean own;
 
     @Override
@@ -63,7 +68,9 @@ public class PlanoAlimentarActivity extends BaseActivity {
         status = new PlanoStatusAdapter(() -> vm.reload());
         adapter = new RefeicaoPacienteAdapter(this::alternar);
         binding.lista.setLayoutManager(new LinearLayoutManager(this));
-        binding.lista.setAdapter(new ConcatAdapter(status, adapter));
+        mensagemErro = new ShoppingMessageAdapter(() -> vm.reload());
+        lista = new ConcatAdapter(status, adapter);
+        binding.lista.setAdapter(lista);
 
         // Rodapé: "Adicionar anotação" (só o próprio paciente escreve a anotação do dia).
         binding.btnRodape.setText(R.string.adicionar_anotacao);
@@ -103,12 +110,12 @@ public class PlanoAlimentarActivity extends BaseActivity {
         adapter.atualizar(itens, own && podeGravar());
         binding.btnRodape.setEnabled(podeGravar());
 
+        // Erro (ex.: sem conexão com a API): mensagem simples no topo, como na Lista de compras.
+        mostrarErro(vm.error.isEmpty() ? ""
+                : vm.error + " " + getString(R.string.toque_tentar_novamente));
         if (vm.loading > 0 && itens.isEmpty()) {
             status.mostrar(getString(R.string.plano_carregando), "");
-        } else if (!vm.error.isEmpty()) {
-            status.mostrar(getString(R.string.plano_status_erro),
-                    vm.error + "\n" + getString(R.string.toque_tentar_novamente));
-        } else if (vm.loading == 0 && itens.isEmpty()) {
+        } else if (vm.loading == 0 && itens.isEmpty() && vm.error.isEmpty()) {
             status.mostrar(getString(R.string.plano_paciente_vazio),
                     getString(R.string.plano_paciente_vazio_msg));
         } else {
@@ -118,6 +125,22 @@ public class PlanoAlimentarActivity extends BaseActivity {
         if (!vm.message.isEmpty()) {
             toast(vm.message);
             vm.message = "";
+        }
+    }
+
+    /** Mostra (ou tira) a mensagem de erro no topo da lista; tocar nela tenta carregar de novo. */
+    private void mostrarErro(String texto) {
+        if (texto.isEmpty()) {
+            if (erroVisivel) {
+                lista.removeAdapter(mensagemErro);
+                erroVisivel = false;
+            }
+            return;
+        }
+        mensagemErro.update(texto);
+        if (!erroVisivel) {
+            lista.addAdapter(0, mensagemErro);
+            erroVisivel = true;
         }
     }
 
