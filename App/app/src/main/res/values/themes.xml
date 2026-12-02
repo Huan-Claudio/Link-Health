@@ -116,12 +116,6 @@
     </style>
 
     <!-- ===== Containers ===== -->
-    <style name="LH.Card" parent="">
-        <item name="android:background">@drawable/bg_card</item>
-        <item name="android:padding">@dimen/lh_card_padding</item>
-        <item name="android:orientation">vertical</item>
-    </style>
-
     <style name="LH.Progress" parent="Widget.Material3.LinearProgressIndicator">
         <item name="trackThickness">8dp</item>
         <item name="trackCornerRadius">4dp</item>

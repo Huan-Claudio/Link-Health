@@ -18,8 +18,6 @@ import java.util.UUID;
 
 /** Mantém uma operação em andamento ao girar a tela; nunca repete um POST automaticamente. */
 public class RecordsViewModel extends ViewModel {
-    private static final java.util.concurrent.ExecutorService PHOTOS =
-            java.util.concurrent.Executors.newSingleThreadExecutor();
     public final MutableLiveData<Integer> changes = new MutableLiveData<>(0);
     public final Map<String, JSONArray> data = new HashMap<>();
     public JSONObject summary;
@@ -125,31 +123,6 @@ public class RecordsViewModel extends ViewModel {
     public void photo(byte[] bytes, String existingId) {
         if (!begin()) return;
         sendPhoto(bytes, existingId, photoMime(existingId));
-    }
-
-    public void preparePhoto(
-            android.content.ContentResolver resolver,
-            android.net.Uri uri,
-            String existingId,
-            java.io.File cameraFile) {
-        if (!begin()) return;
-        String mime = photoMime(existingId);
-        PHOTOS.execute(
-                () -> {
-                    try {
-                        byte[] bytes = PhotoPreparation.read(resolver, uri, mime);
-                        dispatch(() -> sendPhoto(bytes, existingId, mime));
-                    } catch (java.io.IOException | RuntimeException e) {
-                        dispatch(
-                                () ->
-                                        failed(
-                                                e.getMessage() == null
-                                                        ? "Não foi possível preparar a foto."
-                                                        : e.getMessage()));
-                    } finally {
-                        if (cameraFile != null) cameraFile.delete();
-                    }
-                });
     }
 
     private String photoMime(String id) {

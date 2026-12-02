@@ -2,21 +2,11 @@
 <resources>
     <item type="id" name="recordsStatus" />
     <item type="id" name="recordsRefresh" />
-    <item type="id" name="recordAddMeal" />
-    <item type="id" name="recordAddWater" />
-    <item type="id" name="recordAddWeight" />
-    <item type="id" name="recordAddPhoto" />
     <item type="id" name="recordInputValue" />
-    <item type="id" name="recordInputDate" />
-    <item type="id" name="recordInputNotes" />
-    <item type="id" name="recordHistory" />
     <item type="id" name="waterCustomAmount" />
     <item type="id" name="assessmentWeight" />
     <item type="id" name="assessmentSave" />
     <item type="id" name="assessmentNew" />
-    <item type="id" name="assessmentFront" />
-    <item type="id" name="assessmentSide" />
-    <item type="id" name="assessmentBack" />
     <item type="id" name="careObjectiveInput" />
     <item type="id" name="careGoalInput" />
 </resources>
