@@ -102,5 +102,36 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:constraint_referenced_ids="btnMais500,btnMais1L,btnPersonalizado" />
+        <!-- R7: dica de hidratação pela temperatura de hoje em Goiânia (Open-Meteo); só na Home do paciente -->
+        <TextView
+            android:id="@+id/tvDicaClima"
+            style="@style/LH.Text.Body"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:drawableStart="@drawable/ic_sol"
+            android:drawablePadding="8dp"
+            android:drawableTint="@color/lh_yellow"
+            android:gravity="center_vertical"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/btnMais500" />
+        <TextView
+            android:id="@+id/tvFonteClima"
+            style="@style/LH.Text.Caption"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="32dp"
+            android:layout_marginTop="2dp"
+            android:text="@string/clima_fonte"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvDicaClima" />
+        <androidx.constraintlayout.widget.Group
+            android:id="@+id/grupoDicaClima"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            app:constraint_referenced_ids="tvDicaClima,tvFonteClima" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -170,6 +170,13 @@
     <string name="sem_conexao_api">Sem conexão com a API. Conecte-se novamente ao servidor.</string>
     <string name="tentar_novamente">Tentar novamente</string>
     <string name="fechar_aviso">Fechar aviso</string>
+    <!-- R7: dica de hidratação pela temperatura máxima de hoje em Goiânia (Open-Meteo) -->
+    <string name="clima_calor_intenso">Hoje faz %1$d °C em Goiânia. Calor intenso: beba água ao longo do dia todo, mesmo sem sede.</string>
+    <string name="clima_calor">Hoje faz %1$d °C em Goiânia, capriche na hidratação.</string>
+    <string name="clima_quente">Hoje faz %1$d °C em Goiânia. Deixe a garrafinha por perto e vá bebendo aos poucos.</string>
+    <string name="clima_ameno">Hoje faz %1$d °C em Goiânia. Clima ameno, mas não esqueça de beber água.</string>
+    <string name="clima_frio">Hoje faz %1$d °C em Goiânia. Mesmo no frio o corpo precisa de água: siga sua meta.</string>
+    <string name="clima_fonte">Dica pelo clima · dados Open-Meteo.com</string>
     <string name="remover_refeicao_titulo">Remover refeição?</string>
     <string name="remover_refeicao_msg">A refeição e os alimentos dela serão removidos do plano.</string>
     <string name="sair_sem_salvar_titulo">Sair sem salvar?</string>

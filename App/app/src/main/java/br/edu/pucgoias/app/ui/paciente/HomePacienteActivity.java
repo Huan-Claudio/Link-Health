@@ -2,7 +2,9 @@ package br.edu.pucgoias.app.ui.paciente;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 
+import androidx.annotation.Nullable;
 import androidx.lifecycle.ViewModelProvider;
 
 import br.edu.pucgoias.app.BaseActivity;
@@ -27,6 +29,7 @@ public class HomePacienteActivity extends BaseActivity {
     }
     private ActivityHomePacienteBinding binding;
     private RecordsViewModel vm;
+    private ClimaViewModel clima;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -98,6 +101,9 @@ public class HomePacienteActivity extends BaseActivity {
         vm = new ViewModelProvider(this).get(RecordsViewModel.class);
         vm.changes.observe(this, ignored -> render());
         binding.recordsStatus.setOnClickListener(v -> vm.reload());
+        // R7: dica de hidratação pela temperatura de hoje em Goiânia (Open-Meteo).
+        clima = new ViewModelProvider(this).get(ClimaViewModel.class);
+        clima.temperatura.observe(this, this::mostrarDicaClima);
         if (Sessao.temSessaoRemota())
             vm.configure(Sessao.getUsuarioId(), Sessao.getAccessToken(), true);
         else vm.report("Entre novamente com uma conta cadastrada para carregar seus registros.");
@@ -107,6 +113,14 @@ public class HomePacienteActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         if (vm != null) vm.reload();
+        if (clima != null) clima.carregar();
+    }
+
+    /** Só uma dica: a meta de água continua a do nutricionista. Sem a Open-Meteo, a dica some. */
+    private void mostrarDicaClima(@Nullable Integer graus) {
+        binding.cardAgua.grupoDicaClima.setVisibility(graus == null ? View.GONE : View.VISIBLE);
+        if (graus != null)
+            binding.cardAgua.tvDicaClima.setText(getString(DicaHidratacao.frase(graus), graus));
     }
 
     private void render() {
