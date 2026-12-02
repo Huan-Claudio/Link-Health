@@ -7,6 +7,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.core.view.ViewCompat;
+
 import br.edu.pucgoias.app.R;
 import br.edu.pucgoias.app.databinding.ViewHeaderBinding;
 
@@ -59,6 +61,8 @@ public final class RecordsScreen {
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(activity.getColor(R.color.lh_text_primary));
+        // Textos grandes são títulos: o TalkBack permite navegar de título em título (R11).
+        if (size >= 18) ViewCompat.setAccessibilityHeading(view, true);
         view.setPadding(0, dp(6), 0, dp(6));
         return view;
     }

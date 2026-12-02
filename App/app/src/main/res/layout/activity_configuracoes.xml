@@ -62,6 +62,7 @@
 
             <TextView
                 android:id="@+id/tvOlaNome"
+                android:accessibilityHeading="true"
                 style="@style/LH.Text.Section"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -85,6 +86,7 @@
 
             <TextView
                 android:id="@+id/tvSecaoDados"
+                android:accessibilityHeading="true"
                 style="@style/LH.Text.Section"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -106,6 +108,7 @@
 
             <TextView
                 android:id="@+id/tvSecaoPreferencias"
+                android:accessibilityHeading="true"
                 style="@style/LH.Text.Section"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"

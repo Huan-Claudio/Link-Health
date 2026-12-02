@@ -38,6 +38,7 @@
 
     <TextView
         android:id="@+id/tvOla"
+        android:accessibilityHeading="true"
         style="@style/LH.Text.Section"
         android:layout_width="0dp"
         android:layout_height="wrap_content"

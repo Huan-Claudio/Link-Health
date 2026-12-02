@@ -17,6 +17,7 @@
         <!-- Data do dia: só o texto, um pouco maior -->
         <TextView
             android:id="@+id/tvData"
+            android:accessibilityHeading="true"
             style="@style/LH.Text.Body"
             android:layout_width="0dp"
             android:layout_height="wrap_content"

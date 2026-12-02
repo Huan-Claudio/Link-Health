@@ -11,6 +11,7 @@
         android:padding="@dimen/lh_card_padding">
         <TextView
             android:id="@+id/tvTituloAgua"
+            android:accessibilityHeading="true"
             style="@style/LH.Text.CardTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
