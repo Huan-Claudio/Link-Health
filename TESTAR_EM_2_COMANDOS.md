@@ -1,5 +1,8 @@
 # Testar o Link Health em dois comandos
 
+> Os comandos, pré-requisitos e procedimentos atuais estão no
+> [guia de execução](docs/execucao.md).
+
 Este roteiro mantém o modo simples por ADB para emulador/USB. Para usar o celular
 sem cabo depois da instalação, veja [TESTAR_NO_CELULAR.md](TESTAR_NO_CELULAR.md):
 ` .\testar.cmd api -Rede`, ` .\testar.cmd app -Rede -Celular` e liberação da porta da API

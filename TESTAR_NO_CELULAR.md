@@ -1,5 +1,8 @@
 # Etapa 1 — emulador e celular pela rede local
 
+> Consulte o [guia de execução vigente](docs/execucao.md) para instalar o APK
+> e validar o acesso por Wi-Fi. As verificações datadas abaixo são históricas.
+
 Preparação na branch `back-end`, a partir da `fix`. As telas foram preservadas.
 O sistema continua usando Android Java, Spring Boot e PostgreSQL. Não há migração
 para outro banco nem necessidade de Docker, servidor público ou abertura de portas no roteador.

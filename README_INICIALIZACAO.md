@@ -1,5 +1,8 @@
 # Inicialização do Link Health
 
+> Consulte o [guia de execução vigente](docs/execucao.md) para instalar e testar
+> em emulador ou celular. O roteiro abaixo registra a preparação original.
+
 Este é o roteiro básico para testar o projeto da branch `back-end` no emulador
 ou no celular. O sistema utiliza Android Java, Spring Boot e PostgreSQL.
 
