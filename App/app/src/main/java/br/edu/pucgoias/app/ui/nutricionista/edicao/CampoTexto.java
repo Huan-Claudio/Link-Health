@@ -8,8 +8,4 @@ public class CampoTexto {
     public CampoTexto(String texto) {
         this.texto = texto == null ? "" : texto;
     }
-
-    public boolean isVazio() {
-        return texto.trim().isEmpty();
-    }
 }

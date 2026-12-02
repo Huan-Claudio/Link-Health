@@ -36,21 +36,6 @@ public final class Formatador {
         return df.format(valor) + "L";
     }
 
-    /** 70.0 -> "70" | 70.5 -> "70,5" */
-    public static String numero(double valor) {
-        DecimalFormat df = new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(PT_BR));
-        return df.format(valor);
-    }
-
-    /** Converte "70,5" ou "70.5" em número. Retorna -1 se for inválido. */
-    public static double lerNumero(String texto) {
-        try {
-            return Double.parseDouble(texto.trim().replace(",", "."));
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
-
     public static String hoje() {
         return new SimpleDateFormat("dd/MM/yyyy", PT_BR).format(new Date());
     }

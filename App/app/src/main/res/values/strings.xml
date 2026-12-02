@@ -10,15 +10,12 @@
     <string name="perfil_paciente">Paciente</string>
     <string name="salvar">Salvar</string>
     <string name="cancelar">Cancelar</string>
-    <string name="em_breve">Funcionalidade em desenvolvimento</string>
     <string name="campo_obrigatorio">Campo obrigatório</string>
     <string name="aguarde">Aguarde…</string>
-    <string name="senha_minima">A senha deve ter pelo menos 8 caracteres.</string>
     <string name="sessao_remota_necessaria">Entre novamente para carregar sua lista de compras.</string>
 
     <!-- Login -->
     <string name="label_email_cpf">E-mail ou CPF</string>
-    <string name="label_email_crn">E-mail ou CRN</string>
     <string name="label_senha">Senha</string>
     <string name="hint_email">seuemail@exemplo.com</string>
     <string name="hint_senha">••••••••</string>
@@ -46,15 +43,8 @@
 
     <!-- Dashboard paciente -->
     <string name="resumo_de_hoje">Resumo de Hoje</string>
-    <string name="refeicoes_concluidas">%1$d de %2$d refeições concluídas</string>
     <string name="meta_agua">Meta de água ingerida</string>
     <string name="agua_valor">%1$s de %2$s</string>
-    <string name="agua_menos_500">500ml</string>
-    <string name="agua_menos_1l">1L</string>
-    <string name="agua_mais_500">500ml</string>
-    <string name="agua_mais_1l">1L</string>
-    <string name="nutricionista_de">Nutricionista: %1$s</string>
-    <string name="paciente_de">Paciente: %1$s</string>
     <string name="menu_plano">Ver Plano Alimentar</string>
     <string name="menu_plano_desc">Consulte seus horários</string>
     <string name="menu_convites">Convites</string>
@@ -72,31 +62,19 @@
     <string name="adicionar_alimento">+ Adicionar Alimento</string>
     <string name="adicionar_refeicao">+ Adicionar Refeição</string>
     <string name="hint_alimento">Adicione um alimento</string>
-    <string name="hint_refeicao">Refeição (00:00)</string>
-    <string name="nova_refeicao">Nova refeição</string>
 
     <!-- Evolução corporal -->
     <string name="evolucao_corporal">Evolução Corporal</string>
-    <string name="tirar_foto">Tirar Foto com a Câmera do Celular</string>
-    <string name="tirar_foto_desc">Clique para abrir a câmera nativa</string>
-    <string name="historico_evolucao">Histórico de evolução</string>
-    <string name="peso_valor">Peso: %1$skg</string>
-    <string name="abrir_imagem">Abrir imagem</string>
-    <string name="informe_peso">Informe seu peso atual (kg)</string>
-    <string name="camera_indisponivel">Nenhum app de câmera encontrado</string>
 
     <!-- Convites -->
     <string name="convites">CONVITES</string>
     <string name="ola_nome">Olá, %1$s</string>
-    <string name="convite_aceito">Convite de %1$s aceito!</string>
     <string name="sem_convites">Você não tem convites pendentes.</string>
 
     <!-- Lista de compras -->
     <string name="lista_compras">Lista de Compras</string>
     <string name="lista_compras_de">Lista de Compras - %1$s</string>
     <string name="adicionar_item_lista">+ Adicionar Item à Lista</string>
-    <string name="novo_item">Novo item da lista</string>
-    <string name="hint_item">Ex.: 2 pacotes de aveia</string>
     <string name="produtos_recomendados">Produtos Recomendados</string>
     <string name="produtos_recomendados_de">Produtos Recomendados - %1$s</string>
     <string name="produto_recomendado">Produto Recomendado</string>
@@ -109,7 +87,6 @@
     <string name="salvar_alteracoes">Salvar Alterações</string>
     <string name="adicionar_produto">+ Adicionar Produto</string>
     <string name="comprar_produto">Ver produto na loja</string>
-    <string name="produto_salvo">Produto salvo</string>
     <string name="preco_produto_moeda">Preço do produto (%1$s)</string>
     <string name="link_invalido">Link inválido</string>
 
@@ -119,13 +96,8 @@
     <string name="novo_paciente">+ Novo Paciente</string>
     <string name="buscar_paciente">Buscar paciente…</string>
     <string name="cpf_email">CPF/EMAIL</string>
-    <string name="convite_enviado">Convite enviado para %1$s</string>
     <string name="nenhum_paciente">Nenhum paciente encontrado</string>
-    <string name="buscar_paciente_instrucao">Digite o CPF ou o e-mail do paciente.</string>
-    <string name="paciente_ja_vinculado">%1$s (já é seu paciente)</string>
-    <string name="edite_meta">Edite a meta</string>
     <string name="editar_meta">Editar meta</string>
-    <string name="nova_meta_agua">Nova meta de água (litros)</string>
     <string name="menu_editar_plano">Editar Plano Alimentar</string>
     <string name="menu_editar_plano_desc">Edite a rotina alimentar do paciente</string>
     <string name="menu_editar_produtos">Editar Produtos Recomendados</string>
@@ -145,7 +117,6 @@
     <string name="preferencias">Preferencias</string>
     <string name="notificacoes">Notificações</string>
     <string name="sair_do_app">Sair do app</string>
-    <string name="tela_em_breve">Esta tela será adicionada em uma próxima etapa.</string>
     <string name="email_invalido">Informe um e-mail válido.</string>
     <string name="remover">Remover</string>
     <string name="remover_refeicao">Remover refeição</string>
@@ -156,8 +127,6 @@
     <string name="horas_seletor">Horas</string>
     <string name="minutos_seletor">Minutos</string>
     <string name="documento_nao_alteravel">Não pode ser alterado</string>
-    <string name="refeicao_salva">Refeição salva</string>
-    <string name="lista_compras_salva">Lista de compras salva</string>
     <string name="paciente_nao_encontrado">Paciente não encontrado.</string>
     <string name="sessao_expirada">Sua sessão expirou. Entre novamente.</string>
     <string name="editar_foto">Editar foto</string>

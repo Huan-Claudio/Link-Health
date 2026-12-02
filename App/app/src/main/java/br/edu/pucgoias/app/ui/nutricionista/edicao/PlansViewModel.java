@@ -54,7 +54,6 @@ public class PlansViewModel extends ViewModel {
 
     // ---------- Estado lido pela tela ----------
 
-    public boolean temPlano() { return plan != null; }
     public boolean isRascunho() { return plan != null && !plan.optBoolean("published"); }
     public boolean temAcompanhamento() { return followUp != null; }
 

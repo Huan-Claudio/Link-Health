@@ -7,7 +7,6 @@ import android.os.Bundle;
 import android.os.Build;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.text.InputType;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Toast;
@@ -28,28 +27,19 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
 import br.edu.pucgoias.app.data.EstadoConexao;
-import br.edu.pucgoias.app.data.MockData;
 import br.edu.pucgoias.app.data.Sessao;
-import br.edu.pucgoias.app.databinding.DialogInputBinding;
 import br.edu.pucgoias.app.databinding.ItemMenuCardBinding;
 import br.edu.pucgoias.app.databinding.ViewAvisoConexaoBinding;
 import br.edu.pucgoias.app.databinding.ViewHeaderBinding;
-import br.edu.pucgoias.app.model.Paciente;
 import br.edu.pucgoias.app.ui.auth.LoginActivity;
-import br.edu.pucgoias.app.util.Navegacao;
 
 /**
  * Activity base do Link Health.
  * - Ativa o modo edge-to-edge e aplica o espaçamento das barras do sistema/teclado.
  * - Protege as telas quando a sessão se perde (o Android pode encerrar o processo em segundo plano).
- * - Oferece utilitários comuns (cabeçalho, cards de menu, diálogos de texto e toasts) usando View Binding.
+ * - Oferece utilitários comuns (cabeçalho, cards de menu e toasts) usando View Binding.
  */
 public abstract class BaseActivity extends AppCompatActivity {
-
-    /** Callback usado pelos diálogos de entrada de texto. */
-    public interface TextoCallback {
-        void onTexto(String texto);
-    }
 
     private boolean sessaoExpirada;
     /** Diálogo aberto no momento; é fechado em onDestroy para não vazar a janela ao girar a tela. */
@@ -298,37 +288,6 @@ public abstract class BaseActivity extends AppCompatActivity {
         menu.tvTitulo.setText(titulo);
         menu.tvDescricao.setText(descricao);
         menu.getRoot().setOnClickListener(acao);
-    }
-
-    /** Abre um diálogo simples com um campo de texto. */
-    protected void pedirTexto(String titulo, String hint, int inputType, @Nullable String valorInicial,
-                              TextoCallback callback) {
-        DialogInputBinding dialogBinding = DialogInputBinding.inflate(getLayoutInflater());
-        dialogBinding.etDialog.setHint(hint);
-        dialogBinding.etDialog.setInputType(inputType == 0 ? InputType.TYPE_CLASS_TEXT : inputType);
-        if (valorInicial != null) {
-            dialogBinding.etDialog.setText(valorInicial);
-            dialogBinding.etDialog.setSelection(valorInicial.length());
-        }
-        registrarDialog(new MaterialAlertDialogBuilder(this)
-                .setTitle(titulo)
-                .setView(dialogBinding.getRoot())
-                .setNegativeButton(R.string.cancelar, null)
-                .setPositiveButton(R.string.salvar, (d, w) -> {
-                    String texto = dialogBinding.etDialog.getText().toString().trim();
-                    if (!texto.isEmpty()) callback.onTexto(texto);
-                })
-                .show());
-    }
-
-    /**
-     * Lê o paciente enviado pela Intent explícita (identificado pelo CPF, que não muda
-     * quando a lista é reordenada). Retorna null se o extra faltar ou não corresponder a ninguém.
-     */
-    @Nullable
-    protected Paciente pacienteDaIntent() {
-        String cpf = getIntent().getStringExtra(Navegacao.EXTRA_PACIENTE_CPF);
-        return cpf == null ? null : MockData.buscarPorCpf(cpf);
     }
 
     /** Fecha a tela com um aviso quando o paciente recebido é inválido (em vez de travar o app). */

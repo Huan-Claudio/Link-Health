@@ -33,8 +33,4 @@ public final class RecordFormatting {
      * como um registro de refeição com este nome; as telas não a tratam como refeição.
      */
     public static final String ANOTACAO_DO_DIA = "Anotação do dia";
-
-    public static boolean isAnotacao(JSONObject registro) {
-        return ANOTACAO_DO_DIA.equals(registro.optString("mealName"));
-    }
 }
